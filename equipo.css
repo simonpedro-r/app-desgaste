@@ -1,0 +1,6 @@
+#v-equipo{max-width:680px;margin:auto;padding:28px max(16px,3vw) 60px}
+#v-equipo h2{margin-top:28px}#v-equipo>h2:first-child{margin:0 0 12px;font-size:34px}
+#v-equipo form{margin-top:16px;max-width:420px}#v-equipo form label+label{margin-top:12px}
+.people{list-style:none;margin:0;padding:0}.people li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.people small{display:block;color:var(--mute);font-size:14px;overflow-wrap:anywhere}.people button{flex:none}
+.code{font-size:20px;letter-spacing:.06em;user-select:all;white-space:nowrap}.row.end{margin-top:28px}
