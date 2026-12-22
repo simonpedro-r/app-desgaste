@@ -8,7 +8,8 @@ const num = v => { const n = parseFloat(String(v ?? '').replace(/\s/g, '').repla
 const hours = v => { const s = String(v ?? '').replace(/\s/g, ''); return num(/^\d{1,3}([.,]\d{3})+$/.test(s) ? s.replace(/[.,]/g, '') : s); };
 const today = () => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(n => String(n).padStart(2, '0')).join('-'); };
 const showDate = s => { const [y, m, d] = String(s).split('-').map(Number); return y ? new Date(y, m - 1, d).toLocaleDateString(loc, { day: 'numeric', month: 'short', year: 'numeric' }) : ''; };
-const unit = k => k === 'area' ? 'cm²' : 'mm';
+const unit = k => k === 'area' ? 'cm²' : k === 'rel' ? '%' : 'mm'; // rel: porcentaje de la pieza nueva, cuando la foto no tiene escala
+const life2 = l => { const d = Math.max(0, Math.round(l * 100)); return `${fmt(d, 0)} % desgastada, le queda ${fmt(Math.max(0, 100 - d), 0)} % de vida útil`; };
 
 const PRESET = { a4: [297, 210], carta: [279.4, 215.9], tarjeta: [85.6, 54] };
 const VERDICT = {
@@ -434,7 +435,7 @@ function startDemo() {
 const use = n => window.claude?.use ? window.claude.use(n).catch(() => null) : window.Equipo?.use(n) ?? Promise.resolve(null);
 const dbReady = use('db'), assetsReady = use('assets');
 let downloads = null, sample = null, recs = [], store = 'wait';
-use('downloads').then(d => { downloads = d ?? Local?.downloads ?? null; $('jpg').hidden = $('pdf').hidden = !downloads; renderHist(); });
+use('downloads').then(d => { downloads = d ?? Local?.downloads ?? null; $('jpg').hidden = $('pdf').hidden = !downloads; Comparar.descargas(!!downloads); renderHist(); });
 use('sample').then(async s => { if (!s) return; try { if (!(await s.limits()).images) return; } catch { return; } sample = s; $('ai').hidden = false; });
 const LOCAL = 'desgaste-mediciones', readLocal = () => { try { return JSON.parse(localStorage.getItem(LOCAL)) || []; } catch { return []; } };
 dbReady.then(db => {
@@ -467,12 +468,17 @@ async function report(rec, getPhoto, b, out, ejemplo = false) {
   try {
     const foto = await Promise.resolve().then(getPhoto).catch(() => null);
     const data = await Informe.pdf({ ejemplo, estado: st, veredicto: VERDICT[st][1], consejo: rec.senales?.length && isCrit(st) ? 'Hay señales de cambio marcadas. Detén el uso hasta revisarla.' : ADVICE_PDF[st] ?? ADVICE[st], foto, senales: rec.senales || [], nota: rec.nota, resp: rec.resp,
-      datos: [['Pieza', rec.pieza], ['Fecha de inspección', showDate(rec.fecha)], ['Equipo n.º', rec.equipo], ['Equipo y modelo', [EQUIPOS[rec.fam]?.n, rec.modelo && 'Cat ' + rec.modelo].filter(Boolean).join(', ')], ['Tipo de pieza', PIEZAS[rec.tipo]?.n], ['Horas de uso', rec.horas != null ? fmt(rec.horas, 0) + ' h' : ''], ['Responsable', rec.resp], ['Avisos configurados', `Aviso ${fmt(rec.aviso, 0)} %, crítica ${fmt(rec.crit, 0)} %`]],
+      datos: rec.comparacion ? datosComparacion(rec) : [['Pieza', rec.pieza], ['Fecha de inspección', showDate(rec.fecha)], ['Equipo n.º', rec.equipo], ['Equipo y modelo', [EQUIPOS[rec.fam]?.n, rec.modelo && 'Cat ' + rec.modelo].filter(Boolean).join(', ')], ['Tipo de pieza', PIEZAS[rec.tipo]?.n], ['Horas de uso', rec.horas != null ? fmt(rec.horas, 0) + ' h' : ''], ['Responsable', rec.resp], ['Avisos configurados', `Aviso ${fmt(rec.aviso, 0)} %, crítica ${fmt(rec.crit, 0)} %`]],
       medidas: rec.medidas.map(m => { const w = Geo.wear(m.valor, m.error, m.nueva, m.limite), u = unit(m.tipo); return [m.nombre, `${fmt(m.valor)} ± ${fmt(m.error)} ${u}`, n(m.nueva, u), n(m.limite, u), w?.life != null ? fmt(w.life * 100, 0) + ' %' : '–', VERDICT[Geo.status(w, rec.aviso, rec.crit)][1]]; }) });
     await download(`informe-${slug(rec.pieza)}-${rec.fecha}.pdf`, data, out);
   } catch { out.textContent = 'No se pudo crear el informe. Inténtalo de nuevo.'; }
   b.disabled = false; b.textContent = label;
 }
+const datosComparacion = rec => {
+  const m = rec.medidas[0], c = rec.comparacion, l = Geo.wear(m.valor, m.error, m.nueva, m.limite)?.life, p = l == null ? null : Math.max(0, Math.min(100, Math.round(l * 100)));
+  return [['Pieza', rec.pieza], ['Fecha de inspección', showDate(rec.fecha)], ['Desgastada', p == null ? '' : p + ' %'], ['Vida útil que le queda', p == null ? '' : 100 - p + ' %'],
+    ['Límite indicado', c.valor == null ? '' : { pct: `Desgaste máximo de ${fmt(c.valor, c.valor % 1 ? 1 : 0)} %`, mm: `Desgaste máximo de ${fmt(c.valor, c.valor % 1 ? 1 : 0)} mm`, min: `Medida mínima de ${fmt(c.valor, c.valor % 1 ? 1 : 0)} mm` }[c.forma]], ['Horas de uso', rec.horas != null ? fmt(rec.horas, 0) + ' h' : ''], ['Responsable', rec.resp], ['Avisos configurados', `Aviso ${fmt(rec.aviso, 0)} %, crítica ${fmt(rec.crit, 0)} %`]];
+};
 const ADVICE_PDF = { none: 'Falta la medida nueva o el límite de cambio, así que no se puede calcular la vida consumida.' };
 $('pdf').onclick = () => { const ms = measured(); if (pending(ms)) $('save-msg').textContent = PENDING; else if (ms.length) report(record(ms), () => annotated(1800), $('pdf'), $('save-msg'), S.demo); };
 // Dirección de la foto guardada. Las inspecciones de este navegador tienen un id que empieza con «l».
@@ -486,21 +492,26 @@ $('save').onclick = async () => {
   if (!ms.length) return out.textContent = 'Marca la referencia y al menos una medida antes de guardar.';
   if (pending(ms)) return out.textContent = PENDING;
   b.disabled = true; out.textContent = 'Guardando…';
-  const rec = record(ms);
-  let extra = '';
   try {
-    const db = await dbReady;
-    if (db) {
-      const as = await assetsReady;
-      if (as) try { rec.foto = (await as.upload(await annotated(1400))).id; } catch { extra = ' La foto no se pudo guardar.'; }
-      await db.doc('mediciones/m' + rec.creado.toString(36) + Math.floor(Math.random() * 1e4)).set(rec);
-    } else {
-      try { rec.foto = await Local.fotos.save(await annotated(1400)); } catch { extra = ' La foto no se pudo guardar.'; }
-      recs = [...recs, { ...rec, id: 'l' + rec.creado }]; localStorage.setItem(LOCAL, JSON.stringify(recs)); extra += ' Quedó solo en este navegador.'; renderHist(); }
-    out.replaceChildren(`Guardada.${extra} `, el('a', { href: '#historial', textContent: 'Ver historial' })); pickP = rec.pieza; pickM = null; renderHist();
+    const extra = await guardar(record(ms), () => annotated(1400));
+    out.replaceChildren(`Guardada.${extra} `, el('a', { href: '#historial', textContent: 'Ver historial' }));
   } catch { out.textContent = 'No se pudo guardar. Tus marcas siguen aquí; inténtalo de nuevo.'; }
   b.disabled = false;
 };
+// Guarda una inspección con su foto y devuelve lo que haya que advertir.
+async function guardar(rec, makePhoto) {
+  let extra = '';
+  const db = await dbReady;
+  if (db) {
+    const as = await assetsReady;
+    if (as) try { rec.foto = (await as.upload(await makePhoto())).id; } catch { extra = ' La foto no se pudo guardar.'; }
+    await db.doc('mediciones/m' + rec.creado.toString(36) + Math.floor(Math.random() * 1e4)).set(rec);
+  } else {
+    try { rec.foto = await Local.fotos.save(await makePhoto()); } catch { extra = ' La foto no se pudo guardar.'; }
+    recs = [...recs, { ...rec, id: 'l' + rec.creado }]; localStorage.setItem(LOCAL, JSON.stringify(recs)); extra += ' Quedó solo en este navegador.';
+  }
+  pickP = rec.pieza; pickM = null; renderHist(); return extra;
+}
 
 $('ai-go').onclick = async () => {
   const b = $('ai-go'), out = $('ai-out'), c = photo; b.disabled = true; out.replaceChildren(el('p', { textContent: 'Claude está mirando la foto…' }));
@@ -524,7 +535,7 @@ function board(names) {
   const crit = rows.filter(x => isCrit(x.st)).length; $('badge').hidden = !crit; $('badge').textContent = crit; $('badge').ariaLabel = `${crit} en alerta crítica`;
   $('board').replaceChildren(el('p', { className: crit ? 'sum crit' : 'sum', textContent: crit ? `${crit} ${crit === 1 ? 'pieza en alerta crítica' : 'piezas en alerta crítica'}` : 'Ninguna pieza en alerta crítica' }), ...rows.map(({ n, r, life, st }) => {
     const f = el('div'); f.style.width = Math.max(0, Math.min(1, life)) * 100 + '%';
-    const b = el('button', { className: 'unit s-' + st, onclick: () => { pickP = n; pickM = null; renderHist(); $('h-pieza').scrollIntoView({ block: 'center' }); } }, el('i', { textContent: VERDICT[st][0], ariaHidden: 'true' }), el('span', {}, el('b', { textContent: n }), el('small', { textContent: [r.modelo ? 'Cat ' + r.modelo : EQUIPOS[r.fam]?.n, r.equipo, PIEZAS[r.tipo]?.n].filter(Boolean).join(', ') })), el('div', { className: 'bar' }, f), el('span', {}, el('b', { textContent: VERDICT[st][1] }), el('small', { textContent: life >= 0 ? fmt(life * 100, 0) + ' % de vida consumida' : showDate(r.fecha) })));
+    const b = el('button', { className: 'unit s-' + st, onclick: () => { pickP = n; pickM = null; renderHist(); $('h-pieza').scrollIntoView({ block: 'center' }); } }, el('i', { textContent: VERDICT[st][0], ariaHidden: 'true' }), el('span', {}, el('b', { textContent: n }), el('small', { textContent: [r.modelo ? 'Cat ' + r.modelo : EQUIPOS[r.fam]?.n, r.equipo, PIEZAS[r.tipo]?.n].filter(Boolean).join(', ') })), el('div', { className: 'bar' }, f), el('span', {}, el('b', { textContent: VERDICT[st][1] }), el('small', { textContent: life >= 0 ? life2(life) : showDate(r.fecha) })));
     b.ariaPressed = String(n === pickP); return b;
   }));
 }
@@ -547,7 +558,7 @@ function renderHist() {
   const tr = Geo.trend(fitP, limite), lx = pts.at(-1).x, left = tr?.at != null ? tr.at - lx : null, U = byH ? 'h' : 'días';
   const w = Geo.wear(last.m.valor, last.m.error, nueva, limite), st = Geo.status(w, last.r.aviso, last.r.crit);
   $('h-sum').replaceChildren(w?.life >= 1 ? 'Llegó al límite de cambio' : left > 0 ? `Quedan unas ${fmt(left, 0)} ${U} hasta el límite`.replace('unas', byH ? 'unas' : 'unos') : VERDICT[st][1],
-    el('small', { textContent: `Última medida: ${fmt(last.m.valor)} ± ${fmt(last.m.error)} ${u}${w?.life != null ? `, ${fmt(w.life * 100, 0)} % de vida consumida` : ''}.${tr && byH ? ` Ritmo medio: ${fmt(Math.abs(tr.b) * 1000)} ${u} cada 1000 h.` : ''}${left > 0 ? ' Proyección lineal: supone que la carga y el mineral no cambian.' : ''}` }));
+    el('small', { textContent: `Última medida: ${fmt(last.m.valor)} ± ${fmt(last.m.error)} ${u}${w?.life != null ? `, ${life2(w.life)}` : ''}.${tr && byH ? ` Ritmo medio: ${fmt(Math.abs(tr.b) * 1000)} ${u} cada 1000 h.` : ''}${left > 0 ? ' Proyección lineal: supone que la carga y el mineral no cambian.' : ''}` }));
   series = { pts, tr, byH, nueva, limite, u, fitP }; drawChart();
   $('h-table').tBodies[0].replaceChildren(...[...rows].reverse().map(({ r, m }) => {
     const w = Geo.wear(m.valor, m.error, m.nueva, m.limite), s = overall([Geo.status(w, r.aviso, r.crit)], r.senales), del = el('button', { textContent: 'Eliminar' });
@@ -603,11 +614,13 @@ addEventListener('claude:export', e => { if (recs.length) e.detail.setRows('#h-t
 
 // ---------- arranque ----------
 window.Equipo?.conectar({ estado: recStatus });
+Comparar.iniciar({ el, fmt, num, hours, today, toCanvas, idb, guardar, report, VERDICT, ADVICE });
 function route() {
-  const v = ['historial', 'guia', 'equipo'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'medir';
-  for (const n of ['medir', 'historial', 'guia', 'equipo']) $('v-' + n).hidden = n !== v;
+  const v = ['medir', 'historial', 'guia', 'equipo'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'comparar';
+  for (const n of ['comparar', 'medir', 'historial', 'guia', 'equipo']) $('v-' + n).hidden = n !== v;
   for (const a of document.querySelectorAll('nav a')) a.hash === '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   if (v === 'medir') { fit(); paint(); } else scrollTo(0, 0);
+  if (v === 'comparar') Comparar.ver();
   if (v === 'historial') drawChart();
 }
 addEventListener('hashchange', route);

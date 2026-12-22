@@ -1,12 +1,26 @@
 # Desgaste por foto
 
-App que mide el desgaste de piezas mecánicas de minería a partir de una foto y avisa cuando una pieza se acerca a su límite de uso. El catálogo se basa en equipos Caterpillar usados en minería.
+App que compara una pieza nueva con una usada a partir de fotos, sin importar de qué máquina sea. Dice cuánto está desgastada, cuánta vida útil le queda y avisa cuando se acerca a su límite de uso.
+
+![La app compara un diente nuevo con uno usado y muestra el porcentaje desgastado](comparar.png)
+
+*Ejemplo con imágenes y valores simulados.*
+
+## Comparar una pieza nueva con una usada
+
+1. **Fotos:** sube una de la pieza nueva y otra de la usada, cada una con una hoja A4 o carta al lado. También sirve una sola foto con las dos piezas; ahí la hoja es opcional.
+2. **Límite:** indica hasta cuándo se permite el desgaste, como desgaste máximo en %, desgaste máximo en mm o medida mínima en mm.
+3. **Resultado:** la app reconoce cuál es la nueva (la de silueta más grande), superpone las dos y muestra el porcentaje desgastado y la vida útil que queda.
+
+El 100 % desgastado es el límite que indicaste. Si la nueva mide 300 mm y se permite gastar un 40 %, el cambio es a los 180 mm: una pieza de 240 mm está 50 % desgastada y le queda 50 % de vida útil.
+
+La pieza nueva se puede guardar en el dispositivo para fotografiar después solo la usada. Las dos piezas deben ser del mismo tipo y estar fotografiadas desde el mismo lado: la app avisa si las siluetas no calzan, pero no siempre nota que son piezas distintas.
+
+## Medir una sola pieza por equipo
+
+En «Medir por equipo» se mide una pieza sin tener la nueva a mano. El catálogo se basa en equipos Caterpillar usados en minería.
 
 ![La app mide un diente de balde y muestra una alerta crítica](captura.png)
-
-*Ejemplo con imagen y valores simulados.*
-
-## Cómo se usa
 
 1. **Equipo:** elige el equipo, el modelo y la pieza.
 2. **Foto:** fotografía la pieza con una hoja A4 o carta al lado, a la misma altura que la cara que vas a medir.
@@ -45,7 +59,7 @@ La app nació como página dentro de Claude. Allí el historial se guarda en lí
 
 ## Límites de la medición
 
-- Solo se ha probado con una foto simulada. Antes de decidir cambios con ella, compárala con un calibre en piezas reales.
+- Solo se ha probado con fotos simuladas. Antes de decidir cambios con ella, compárala con un calibre en piezas reales.
 - Mide lo que se ve de perfil. El espesor de un revestimiento instalado no se ve en una foto.
 - El margen de error no incluye la deformación de la lente ni una hoja mal puesta.
 - No sustituye una inspección ni certifica el cumplimiento de normas.
@@ -57,6 +71,8 @@ La app nació como página dentro de Claude. Allí el historial se guarda en lí
 | `index.html` | Pantallas, guía y normas |
 | `app.css` | Diseño |
 | `app.js` | Pasos, marcas sobre la foto, historial y alertas |
+| `comparar.js` | Pantalla que compara la pieza nueva con la usada |
+| `silueta.js` | Superposición de las siluetas y límite de cambio |
 | `geo.js` | Cálculo de medidas, desgaste y margen de error |
 | `informe.js` | Informe en PDF |
 | `plataforma.js` | Descargas, fotos del historial y avisos de conexión fuera de Claude |
