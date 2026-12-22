@@ -431,7 +431,7 @@ function startDemo() {
 }
 
 // ---------- capacidades: datos, fotos, descargas, Claude ----------
-const use = n => window.claude?.use ? window.claude.use(n).catch(() => null) : Promise.resolve(null);
+const use = n => window.claude?.use ? window.claude.use(n).catch(() => null) : window.Equipo?.use(n) ?? Promise.resolve(null);
 const dbReady = use('db'), assetsReady = use('assets');
 let downloads = null, sample = null, recs = [], store = 'wait';
 use('downloads').then(d => { downloads = d ?? Local?.downloads ?? null; $('jpg').hidden = $('pdf').hidden = !downloads; renderHist(); });
@@ -476,7 +476,7 @@ async function report(rec, getPhoto, b, out, ejemplo = false) {
 const ADVICE_PDF = { none: 'Falta la medida nueva o el límite de cambio, así que no se puede calcular la vida consumida.' };
 $('pdf').onclick = () => { const ms = measured(); if (pending(ms)) $('save-msg').textContent = PENDING; else if (ms.length) report(record(ms), () => annotated(1800), $('pdf'), $('save-msg'), S.demo); };
 // Dirección de la foto guardada. Las inspecciones de este navegador tienen un id que empieza con «l».
-const photoUrl = async r => !/^[\w-]+$/.test(r.foto || '') ? null : Local && r.id.startsWith('l') ? Local.fotos.url(r.foto) : '/_blob/' + r.foto;
+const photoUrl = async r => !/^[\w-]+$/.test(r.foto || '') ? null : window.Equipo?.activo ? Equipo.foto(r.foto) : Local && r.id.startsWith('l') ? Local.fotos.url(r.foto) : '/_blob/' + r.foto;
 const savedPhoto = async r => { const u = await photoUrl(r), x = u && await fetch(u); return x?.ok ? x.blob() : null; };
 
 $('save').onclick = async () => {
@@ -602,9 +602,10 @@ const roChart = new ResizeObserver(drawChart); roChart.observe($('svg'));
 addEventListener('claude:export', e => { if (recs.length) e.detail.setRows('#h-table', recs.flatMap(r => r.medidas.map(m => ({ Fecha: r.fecha, Pieza: r.pieza, Equipo: r.equipo, Modelo: r.modelo, Estado: VERDICT[recStatus(r)][1], Responsable: r.resp, Horas: r.horas ?? '', Medida: m.nombre, Valor: `${m.valor} ± ${m.error} ${unit(m.tipo)}`, Nueva: m.nueva ?? '', Límite: m.limite ?? '', Observaciones: r.nota })))); });
 
 // ---------- arranque ----------
+window.Equipo?.conectar({ estado: recStatus });
 function route() {
-  const v = ['historial', 'guia'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'medir';
-  for (const n of ['medir', 'historial', 'guia']) $('v-' + n).hidden = n !== v;
+  const v = ['historial', 'guia', 'equipo'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'medir';
+  for (const n of ['medir', 'historial', 'guia', 'equipo']) $('v-' + n).hidden = n !== v;
   for (const a of document.querySelectorAll('nav a')) a.hash === '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   if (v === 'medir') { fit(); paint(); } else scrollTo(0, 0);
   if (v === 'historial') drawChart();

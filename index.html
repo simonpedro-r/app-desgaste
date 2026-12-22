@@ -9,10 +9,11 @@
 <link rel="apple-touch-icon" href="iconos/icono-180.png">
 <link rel="stylesheet" href="fuentes/fuentes.css">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="equipo.css">
 </head><body>
 <header>
   <h1>Desgaste por foto</h1>
-  <nav aria-label="Secciones"><a href="#medir">Medir</a><a href="#historial">Alertas e historial <b id="badge" hidden></b></a><a href="#guia">Guía y normas</a></nav>
+  <nav aria-label="Secciones"><a href="#medir">Medir</a><a href="#historial">Alertas e historial <b id="badge" hidden></b></a><a href="#equipo" id="nav-equipo" hidden>Equipo</a><a href="#guia">Guía y normas</a></nav>
 </header>
 <p id="net" class="strip" role="status" hidden>Sin conexión. Puedes seguir midiendo y guardando en este dispositivo.</p>
 <div id="update" class="strip" role="status" hidden>Hay una versión nueva de la app. <button id="update-go">Actualizar</button><button id="update-no">Más tarde</button></div>
@@ -113,6 +114,11 @@
   </div>
 </main>
 
+<main id="v-equipo" hidden>
+  <h2>Equipo</h2>
+  <div id="eq-body"></div>
+</main>
+
 <main id="v-guia" hidden>
   <h2>Cómo tomar la foto</h2>
   <svg class="guide" viewBox="0 0 760 300" role="img" aria-label="Izquierda: hoja a la misma altura que la cara medida, correcto. Derecha: hoja en el piso y pieza alta, incorrecto."><g id="guide-art">
@@ -134,7 +140,7 @@
     <h2>Usarla sin internet</h2>
     <p id="offline-state">Guardando la app en este dispositivo…</p>
     <p>Ábrela una vez con conexión antes de ir a faena. Lo más seguro es instalarla: algunos teléfonos borran los datos de páginas que no se usan en varios días. Para tenerla como una app más, en Android abre el menú de Chrome y elige «Agregar a la pantalla principal»; en iPhone toca Compartir en Safari y luego «Agregar a inicio». Después ábrela una vez desde ese ícono, todavía con conexión.</p>
-    <p>El historial y las fotos quedan solo en ese dispositivo. Si borras los datos del navegador, se pierden: descarga antes los informes o el CSV.</p>
+    <p>Sin una cuenta de equipo, el historial y las fotos quedan solo en ese dispositivo. Si borras los datos del navegador, se pierden: descarga antes los informes o el CSV.</p>
   </section>
   <h2>Qué puede y qué no puede medir</h2>
   <p>Mide lo que se ve de perfil: largo, altura, diámetro o espesor de un canto a la vista. En un revestimiento instalado el espesor no se ve en la foto: mídelo con la pieza de canto, en el borde expuesto o con ultrasonido.</p>
@@ -158,5 +164,5 @@
   <div class="scroll"><table id="cat-table"><thead><tr><th>Equipo</th><th>Modelos Caterpillar</th><th>Piezas</th></tr></thead><tbody></tbody></table></div>
   <p class="note">Modelos según la <a href="https://wheelercat.com/wp-content/uploads/2024/10/2024-Wheeler-Product-Line-FINAL.pdf">línea de productos 2024 de Wheeler Cat</a>. App independiente, sin relación con Caterpillar. Las medidas nuevas y los límites dependen del número de parte: consúltalos en el manual de servicio o con tu distribuidor.</p>
 </main>
-<script src="plataforma.js"></script><script src="informe.js"></script><script src="geo.js"></script><script src="catalogo.js"></script><script src="demo.js"></script><script src="detector.js"></script><script src="app.js"></script>
+<script src="plataforma.js"></script><script src="informe.js"></script><script src="geo.js"></script><script src="catalogo.js"></script><script src="demo.js"></script><script src="detector.js"></script><script src="config.js"></script><script src="equipo.js"></script><script src="app.js"></script>
 </body></html>

@@ -37,7 +37,9 @@ El enlace funciona cuando GitHub Pages está activado en **Settings > Pages** (r
 
 ## Dónde quedan los datos
 
-El historial y las fotos se guardan solo en el navegador donde mediste. Si borras los datos del navegador, se pierden: descarga antes los informes en PDF o el CSV.
+Sin equipo activado, el historial y las fotos se guardan solo en el navegador donde mediste. Si borras los datos del navegador, se pierden: descarga antes los informes en PDF o el CSV.
+
+**Equipo compartido y avisos por correo:** con un servidor gratuito, varias personas ven el mismo historial y reciben un correo cuando una pieza llega a alerta crítica. También se puede medir sin señal: lo pendiente se envía al recuperarla. Se activa siguiendo [servidor/GUIA.md](servidor/GUIA.md).
 
 La app nació como página dentro de Claude. Allí el historial se guarda en línea y hay una revisión visual con Claude, que fuera de esa plataforma no aparece.
 
@@ -58,6 +60,9 @@ La app nació como página dentro de Claude. Allí el historial se guarda en lí
 | `geo.js` | Cálculo de medidas, desgaste y margen de error |
 | `informe.js` | Informe en PDF |
 | `plataforma.js` | Descargas, fotos del historial y avisos de conexión fuera de Claude |
+| `config.js` | Dirección del servidor del equipo (vacío: sin equipo) |
+| `equipo.js`, `equipo.css` | Cuentas, historial compartido y envío al recuperar la señal |
+| `servidor/` | Instalación del servidor y guía de activación |
 | `sw.js` | Copia de la app para abrirla sin internet |
 | `manifest.webmanifest`, `iconos/` | Instalación en el celular |
 | `lib/`, `fuentes/` | jsPDF (licencia MIT) y letra Barlow (licencia OFL) |
