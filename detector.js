@@ -208,6 +208,6 @@ const Detector = (() => {
     };
     return [end(-1), end(1)];
   }
-  return { MODO, findSheet, findPiece, findPair, pieceAt, ends };
+  return { load, MODO, findSheet, findPiece, findPair, pieceAt, ends };
 })();
 if (typeof module !== 'undefined') module.exports = Detector;

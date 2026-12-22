@@ -1,10 +1,17 @@
 # Desgaste por foto
 
-App que compara una pieza nueva con una usada a partir de fotos, sin importar de qué máquina sea. Dice cuánto está desgastada, cuánta vida útil le queda y avisa cuando se acerca a su límite de uso.
+App para revisar piezas de desgaste con **una sola foto**: dice si la pieza está nueva o qué porcentaje está desgastada, cuánta vida útil le queda y avisa cuando se acerca a su límite de uso. No importa de qué máquina sea.
 
-![La app compara un diente nuevo con uno usado y muestra el porcentaje desgastado](comparar.png)
+![La app revisa un diente de balde con una foto](revisar.png)
 
-*Ejemplo con imágenes y valores simulados.*
+*Ejemplo con imagen y valores simulados.*
+
+## Revisar con una foto
+
+1. **Una sola vez por tipo de pieza:** en «Piezas nuevas», toma una foto de la pieza sin uso y escribe hasta cuándo se permite el desgaste. Con «Enviar a otro teléfono» se comparte por mensaje.
+2. **Cada vez:** toma una foto de la pieza. La app hace calzar su silueta con la nueva por la parte que no se gasta; lo que falta es el desgaste.
+
+La hoja A4 o carta al lado es opcional en las piezas que se gastan a lo largo. Sin ella el resultado es aproximado: una foto inclinada puede hacer que una pieza parezca más gastada de lo que está. Las piezas que se gastan en el ancho o el diámetro siempre necesitan la hoja.
 
 ## Comparar una pieza nueva con una usada
 
@@ -71,6 +78,7 @@ La app nació como página dentro de Claude. Allí el historial se guarda en lí
 | `index.html` | Pantallas, guía y normas |
 | `app.css` | Diseño |
 | `app.js` | Pasos, marcas sobre la foto, historial y alertas |
+| `revisar.js` | Revisión con una foto y registro de piezas nuevas |
 | `comparar.js` | Pantalla que compara la pieza nueva con la usada |
 | `silueta.js` | Superposición de las siluetas y límite de cambio |
 | `geo.js` | Cálculo de medidas, desgaste y margen de error |

@@ -59,6 +59,11 @@ function demoPhoto(o = {}) {
     seedSheet: P(300, 430), seedPiece: P(400, 240)
   };
 }
+// Contorno exacto del diente nuevo del ejemplo, en mm.
+function demoNueva() {
+  const q = (a, c, b) => Array.from({ length: 16 }, (_, i) => { const t = i / 16, u = 1 - t; return [0, 1].map(k => u * u * a[k] + 2 * u * t * c[k] + t * t * b[k]); });
+  return [[0, -72], ...q([95, -74], [215, -62], [308, -24]), ...q([308, -24], [320, -18], [320, 0]), ...q([320, 0], [320, 18], [308, 24]), ...q([308, 24], [215, 60], [95, 72]), [95, 72], [0, 70]];
+}
 function invPoint(H, [u, v]) {
   const a = H[0] - u * H[6], b = H[1] - u * H[7], c = H[3] - v * H[6], d = H[4] - v * H[7], e = u - H[2], f = v - H[5], D = a * d - b * c;
   return [(e * d - b * f) / D, (a * f - e * c) / D];

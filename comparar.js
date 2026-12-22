@@ -6,7 +6,7 @@ const $ = id => document.getElementById(id);
 const COLOR = { nueva: '#2f40c4', usada: '#cf3a0a' }, NOMBRE = { nueva: 'pieza nueva', usada: 'pieza usada' }, ROLES = ['nueva', 'usada'];
 const HOJA = { a4: [297, 210], carta: [279.4, 215.9], tarjeta: [85.6, 54] };
 const MEDIDA = { largo: 'Largo', min: 'Ancho menor', max: 'Diámetro' };
-const UMBRAL = .35, DISTINTAS = 'Las siluetas no calzan bien. Comprueba que sean piezas del mismo tipo, fotografiadas desde el mismo lado.';
+const BASE = .8, DISTINTAS = 'Las siluetas no calzan bien. Comprueba que sean piezas del mismo tipo, fotografiadas desde el mismo lado.';
 const REFS = 'desgaste-nuevas', LIMITE = 'desgaste-limite';
 const leer = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const escribir = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
@@ -162,20 +162,19 @@ function dibujar(g, F, T, k, W, H, asas) {
   }
 }
 // Las dos siluetas superpuestas: lo rojo es el material que falta. Lleva la parte gastada a la derecha.
-function diferencia(g, W, H, k, tinta) {
-  let a = Silueta.level(calce.nueva, calce.axis), b = Silueta.level(calce.pts, calce.axis); const X = p => p.map(q => q[0]), ext = p => [Math.min(...X(p)), Math.max(...X(p))];
+function diferencia(g, W, H, k, tinta, cal = calce, m = medir(), medida = C.medida) {
+  let a = Silueta.level(cal.nueva, cal.axis), b = Silueta.level(cal.pts, cal.axis); const X = p => p.map(q => q[0]), ext = p => [Math.min(...X(p)), Math.max(...X(p))];
   let A = ext(a), B = ext(b); if (Math.abs(A[0] - B[0]) > Math.abs(A[1] - B[1])) { const f = p => p.map(q => [-q[0], -q[1]]); a = f(a); b = f(b); A = ext(a); B = ext(b); }
   const ys = [...a, ...b].map(q => q[1]), y0 = Math.min(...ys), y1 = Math.max(...ys), x0 = Math.min(A[0], B[0]), x1 = Math.max(A[1], B[1]), top = 34 * k, bot = 12 * k, s = Math.min((W - 24 * k) / (x1 - x0), (H - top - bot) / (y1 - y0)), ox = (W - (x1 - x0) * s) / 2, oy = top + (H - top - bot - (y1 - y0) * s) / 2, T = q => [ox + (q[0] - x0) * s, oy + (q[1] - y0) * s];
   trazo(g, a, T, true); g.fillStyle = COLOR.usada; g.fill(); trazo(g, b, T, true); g.fillStyle = '#8d93a8'; g.fill();
   trazo(g, a, T, true); g.strokeStyle = tinta; g.lineWidth = 2 * k; g.stroke();
-  const m = medir();
-  if (m.lim != null && C.medida === 'largo') { // hasta dónde se puede gastar, medido desde la base
+  if (m.lim != null && medida === 'largo') { // hasta dónde se puede gastar, medido desde la base
     const x = T([A[0] + (A[1] - A[0]) * m.lim / m.nueva, 0])[0], t = 'Límite'; g.setLineDash([7 * k, 5 * k]); g.beginPath(); g.moveTo(x, 26 * k); g.lineTo(x, H - 4 * k); g.strokeStyle = tinta; g.lineWidth = 2 * k; g.stroke(); g.setLineDash([]);
     g.font = `600 ${15 * k}px Barlow, sans-serif`; g.fillStyle = tinta; g.textBaseline = 'alphabetic'; const w = g.measureText(t).width; g.textAlign = 'left'; g.fillText(t, Math.max(4, Math.min(W - w - 4, x - w / 2)), 18 * k);
   }
 }
-// Con medidas de largo, buena parte del borde debe coincidir; si no, probablemente son piezas distintas.
-const noCalza = () => !!calce && (calce.sobra > .12 || calce.calza < (C.medida === 'largo' ? UMBRAL : .1));
+// Con medidas de largo, los bordes de la base deben coincidir; si no, probablemente son piezas distintas.
+const noCalza = () => !!calce && (calce.sobra > .12 || (C.medida === 'largo' ? calce.base < BASE : calce.calza < .1));
 const perdida = () => Math.max(0, 1 - Geo.area(calce.usada) / Geo.area(calce.nueva));
 function lienzoDif() {
   const box = $('c-dif'), cv = $('c-difcv'); box.hidden = !calce || !!medir().falta; if (box.hidden) return;
@@ -248,7 +247,7 @@ function pintar() {
     const f = q('.focos'); if (f) { f.hidden = !!F.marca || F.sinModelo; f.querySelectorAll('button').forEach(b => { b.ariaPressed = String((F.foco || 'usada') === b.dataset.foco); }); }
     visores[id].pinta();
   }
-  const refs = leer(REFS, []), s = $('c-refs'); $('c-refbox').hidden = C.modo !== 'dos' || !refs.length || !!C.guardada || !!C.fotos.nueva;
+  const refs = leer(REFS, []).filter(r => !r.rel), s = $('c-refs'); $('c-refbox').hidden = C.modo !== 'dos' || !refs.length || !!C.guardada || !!C.fotos.nueva;
   s.replaceChildren(U.el('option', { value: '', textContent: 'Elegir…' }), ...refs.map(r => U.el('option', { value: r.id, textContent: `${r.nombre} (${U.fmt(r.medida, 0)} mm)` })));
   $('c-aviso2').hidden = !C.aviso2; $('c-aviso2').textContent = C.aviso2;
   $('c-cambiar').hidden = !!C.guardada || !(pieza('nueva') && pieza('usada')); $('c-ejemplo').hidden = Object.values(C.fotos).some(Boolean) || !!C.guardada; $('c-demo').hidden = !C.demo; $('c-otra').hidden = !Object.values(C.fotos).some(Boolean) && !C.guardada;
@@ -354,5 +353,5 @@ function iniciar(util) {
   addEventListener('keydown', e => { if (e.key === 'Escape') { document.querySelectorAll('.foto.full').forEach(c => c.classList.remove('full')); document.body.classList.remove('fijo'); pintar(); } });
   pintar(); recuperar();
 }
-return { iniciar, ver: () => C && pintar(), calce: () => calce, descargas: si => { $('c-pdf').hidden = !si; } };
+return { iniciar, ver: () => C && pintar(), calce: () => calce, diferencia, etiqueta, BASE, REFS, MEDIDA, leer, escribir, descargas: si => { $('c-pdf').hidden = !si; } };
 })();
