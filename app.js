@@ -33,7 +33,7 @@ const sigma = () => Math.max(1, Math.max(photo.width, photo.height) / 1600);
 const corr = () => { const h = num(S.corrH), d = num(S.corrD); return h && d > 0 && Math.abs(h) < d / 2 ? 1 - h / d : 1; };
 const letter = i => String.fromCharCode(65 + i % 26);
 function calc(it) {
-  const m = photo && Geo.measure(it, S.ref, sigma(), corr());
+  const m = photo && Geo.measure(it, S.ref, sigma() * (it.prop ? 3 : 1), corr());
   if (!m) return null;
   const w = Geo.wear(m.v, m.u, num(it.nom), num(it.lim));
   return { ...m, w, st: Geo.status(w, num(S.aviso) ?? 75, num(S.crit) ?? 90) };
@@ -46,12 +46,12 @@ const toScreen = p => [p[0] * view.s + view.x, p[1] * view.s + view.y];
 const toPhoto = p => [(p[0] - view.x) / view.s, (p[1] - view.y) / view.s];
 function fit() {
   if (!photo) return;
-  const w = cv.clientWidth, h = Math.max(120, cv.clientHeight - 68), s = Math.min(w / photo.width, h / photo.height);
-  view = { s, x: (w - photo.width * s) / 2, y: (h - photo.height * s) / 2 };
+  const w = cv.clientWidth, top = w < 600 ? 48 : 0, h = Math.max(120, cv.clientHeight - 68 - top), s = Math.min(w / photo.width, h / photo.height); // en el celular el aviso va sobre la foto, sin taparla
+  view = { s, x: (w - photo.width * s) / 2, y: top + (h - photo.height * s) / 2 };
 }
-function strokeCased(c, path, color, k) {
+function strokeCased(c, path, color, k, dash) {
   c.lineJoin = c.lineCap = 'round';
-  c.strokeStyle = '#fff'; c.lineWidth = 5 * k; c.stroke(path); c.strokeStyle = color; c.lineWidth = 2.4 * k; c.stroke(path);
+  c.strokeStyle = '#fff'; c.lineWidth = 5 * k; c.stroke(path); c.strokeStyle = color; c.lineWidth = 2.4 * k; if (dash) c.setLineDash([9 * k, 7 * k]); c.stroke(path); c.setLineDash([]);
 }
 let tags = []; // etiquetas ya puestas, para que no se tapen
 function tag(c, text, x, y, color, k, W, H) {
@@ -81,7 +81,7 @@ function overlay(c, T, k, W, H, handles) {
       const p = poly(it.pts, it.kind === 'area');
       if (it.kind === 'area') { c.fillStyle = 'rgba(207,58,10,.2)'; c.fill(p); }
       else { const [a, b] = it.pts.map(T), L = Geo.dist(a, b) || 1, nx = -(b[1] - a[1]) / L * 13 * k, ny = (b[0] - a[0]) / L * 13 * k; for (const q of [a, b]) { p.moveTo(q[0] - nx, q[1] - ny); p.lineTo(q[0] + nx, q[1] + ny); } }
-      strokeCased(c, p, HOT, k);
+      strokeCased(c, p, HOT, k, it.prop);
     }
     if (handles && (it.kind === 'dist' || (target.t === it.id && !(it.auto && it.pts.length > 60)))) it.pts.forEach((p, i) => dot(p, HOT, sel?.t === it.id && sel.i === i));
     const m = calc(it), at = it.kind === 'area' ? it.pts.reduce((s, p) => [s[0] + p[0] / it.pts.length, s[1] + p[1] / it.pts.length], [0, 0]) : it.pts[1] ? mid(...it.pts) : it.pts[0];
@@ -138,15 +138,16 @@ function tap(p) {
     if (r.mode === 'quad' && S.auto) {
       const q = detect(Geo.findSheet, p, 42);
       if (!q) { flash = 'No distingo los bordes de la hoja. Toca otra parte de la hoja o elige «Marcar a mano».'; return refresh(); }
-      push(); r.pts = q; r.swap = false; nextTarget(); return refresh();
+      push(); r.pts = q; r.swap = false; nextTarget(); refresh(); return autoEnds();
     }
     if (r.pts.length >= full) return;
     push(); r.pts.push(p); sel = { t: 'ref', i: r.pts.length - 1 };
-    if (r.pts.length === full) { if (full === 4) { r.pts = Geo.orderQuad(r.pts); sel = null; } nextTarget(); }
+    if (r.pts.length === full) { if (full === 4) { r.pts = Geo.orderQuad(r.pts); sel = null; } nextTarget(); refresh(); return autoEnds(); }
     return refresh();
   }
-  const it = S.items.find(i => i.id === target.t);
+  const it = S.items.find(i => i.id === target.t) ?? S.items.find(i => i.prop);
   if (!it) return;
+  if (it.modo && it.auto && (it.prop || !it.pts.length)) return autoEnds(p, it);
   if (it.kind === 'area' && it.auto) {
     const q = detect(Geo.findPiece, p, it.tol);
     if (!q) flash = 'No pude separar la pieza del fondo. Cambia la sensibilidad o marca el contorno a mano.';
@@ -159,6 +160,35 @@ function tap(p) {
   refresh();
 }
 function nextTarget() { const n = S.items.find(i => i.pts.length < (i.kind === 'area' ? 3 : 2)); target = { t: n ? n.id : 'none' }; buildItems(); }
+
+// ---------- detección automática ----------
+let job = 0, busy = '';
+function autoSheet() {
+  const r = S.ref; if (r.mode !== 'quad' || r.pts.length || !['a4', 'carta'].includes(r.preset)) return;
+  const { k, img } = smallData(), q = Detector.findSheet(img, r.w, r.h); if (!q) return;
+  push(); r.pts = q.pts.map(p => [p[0] / k, p[1] / k]); r.swap = q.swap; S.auto = true; nextTarget(); refresh();
+}
+// Propone los extremos de la medida. Con `p`, usa la pieza que está en ese punto de la foto.
+async function autoEnds(p, it = S.items.find(i => i.modo && i.auto && !i.pts.length)) {
+  if (!it || (!p && !Geo.calibrate(S.ref))) return;
+  const me = ++job, src = photo, old = () => me !== job || src !== photo || !S.items.includes(it);
+  flash = ''; busy = 'Buscando la pieza…'; refresh(); await new Promise(r => setTimeout(r, 30));
+  let q = null, off = false;
+  try {
+    const k = Math.min(1, 1024 / Math.max(src.width, src.height)), c = el('canvas', { width: Math.round(src.width * k), height: Math.round(src.height * k) }), g = c.getContext('2d', { willReadFrequently: true });
+    g.imageSmoothingQuality = 'high'; g.drawImage(src, 0, 0, c.width, c.height);
+    const sheet = S.ref.mode === 'quad' && S.ref.pts.length === 4 ? S.ref.pts.map(a => [a[0] * k, a[1] * k]) : null;
+    const r = p ? await Detector.pieceAt(c, [p[0] * k, p[1] * k], sheet) : await Detector.findPiece(c, g.getImageData(0, 0, c.width, c.height), sheet, old);
+    if (r && !old()) q = Detector.ends(r, it.modo, Geo.calibrate(S.ref), k);
+  } catch { off = true; }
+  if (old()) { if (me === job) { busy = ''; refresh(); } return; }
+  busy = '';
+  if (off) { it.auto = false; flash = 'La detección automática no está disponible aquí. Marca los dos extremos a mano.'; }
+  else if (!q) flash = p ? 'No pude separar esa pieza del fondo. Toca otra parte o elige «Marcar a mano».' : 'No encontré la pieza. Tócala en la foto para detectarla.';
+  else { push(); it.pts = q; it.prop = true; sel = null; nextTarget(); }
+  buildItems(); refresh();
+}
+const confirmEnds = () => { push(); S.items.forEach(i => { i.prop = false; }); flash = ''; buildItems(); refresh(); };
 
 const ptr = new Map(); let pinch = null;
 const at = e => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
@@ -216,9 +246,10 @@ function buildItems() {
     const field = (key, label, props = {}) => { const i = el('input', { id: `${key}-${it.id}`, value: it[key], inputMode: 'decimal', autocomplete: 'off', ...props }); i.oninput = () => { it[key] = i.value; update(); saveDraft(); }; return label ? el('label', {}, label, i) : i; };
     const name = field('label', '', { inputMode: 'text' }); name.ariaLabel = `Nombre de la medida ${letter(n)}`;
     const u = unit(it.kind), btn = (t, f, on) => { const b = el('button', { textContent: t, onclick: f }); if (on != null) b.ariaPressed = String(on); return b; };
-    const redo = auto => () => { push(); it.pts = []; it.seed = null; it.auto = auto; target = { t: it.id }; sel = null; flash = ''; buildItems(); refresh(); };
+    const redo = auto => () => { push(); job++; busy = ''; it.pts = []; it.seed = null; it.prop = false; it.auto = auto; target = { t: it.id }; sel = null; flash = ''; buildItems(); refresh(); if (auto && it.modo) autoEnds(null, it); };
     const row = el('div', { className: 'row' });
     if (it.kind === 'area') row.append(btn('Contorno automático', redo(true), it.auto), btn('Contorno a mano', redo(false), !it.auto));
+    else if (it.modo) row.append(btn('Detectar extremos', redo(true), it.auto), btn('Marcar a mano', redo(false), !it.auto));
     else row.append(btn('Volver a marcar', redo(false)));
     row.append(btn('Quitar', () => { push(); S.items = S.items.filter(x => x !== it); sel = null; nextTarget(); refresh(); }));
     let tol = null;
@@ -229,9 +260,12 @@ function buildItems() {
     }
     return el('div', { className: 'item' + (target.t === it.id ? ' on' : '') },
       el('div', { className: 'it-top' }, el('b', { textContent: letter(n) }), name, el('output', { id: 'out-' + it.id })),
-      el('div', { className: 'pair' }, field('nom', `Nueva (${u})`), field('lim', `Límite de cambio (${u})`)), tol, row);
+      el('div', { className: 'pair' }, field('nom', `Nueva (${u})`), field('lim', `Límite de cambio (${u})`)), tol,
+      it.kind === 'dist' && !it.modo && it.label === PIEZAS[S.tipo]?.dim ? el('p', { className: 'note', textContent: 'Esta medida no se puede sacar del contorno de la pieza: marca los dos extremos a mano.' }) : null,
+      it.prop ? askConfirm() : null, row);
   }));
 }
+const askConfirm = () => el('div', { className: 'ask' }, el('p', { textContent: 'La app propuso estos extremos. Revísalos en la foto y arrástralos si hace falta.' }), el('button', { className: 'main', textContent: 'Confirmar extremos', onclick: confirmEnds }));
 function syncFields() {
   const r = S.ref;
   $('r-preset').value = r.mode === 'line' ? 'line' : r.preset;
@@ -254,10 +288,11 @@ function refNote() {
   return ['Comprueba en la foto que las medidas coincidan con cada lado. Si están al revés, usa «Girar medidas».', false];
 }
 function hintText() {
-  if (flash) return flash;
+  if (busy || flash) return busy || flash;
   if (target.t === 'ref') { const n = S.ref.pts.length; return S.ref.mode === 'line' ? (n < 2 ? `Marca el punto ${n + 1} de 2 de la medida conocida` : '') : S.auto ? (n < 4 ? 'Toca la hoja para detectarla' : '') : n < 4 ? `Marca la esquina ${n + 1} de 4 de la referencia` : ''; }
-  const it = S.items.find(i => i.id === target.t); if (!it) return '';
+  const it = S.items.find(i => i.id === target.t); if (!it) return S.items.some(i => i.prop) ? 'Revisa los extremos. ¿Es otra pieza? Tócala' : '';
   const L = letter(S.items.indexOf(it)), n = it.pts.length;
+  if (it.modo && it.auto && !n) return `Medida ${L}: toca la pieza para detectarla`;
   if (it.kind === 'dist') return n < 2 ? `Medida ${L}: marca el extremo ${n + 1} de 2` : '';
   return it.auto ? (n ? '' : `Medida ${L}: toca la pieza para trazar su contorno`) : `Medida ${L}: recorre el borde punto a punto (${n})`;
 }
@@ -277,7 +312,7 @@ function update() { // refresca salidas sin reconstruir los campos
   const done = all.filter(a => a.m), box = $('result');
   if (!done.length) { box.replaceChildren(el('p', { className: 'note', style: 'margin:0', textContent: Geo.calibrate(S.ref) ? 'Vuelve al paso 3 y marca la medida de la pieza.' : 'Vuelve al paso 3: marca la referencia y después la pieza.' })); return; }
   const st = overall(done.map(a => a.m.st), S.senales), [ico, txt] = VERDICT[st], hrs = hours(S.horas), seen = S.senales.length > 0;
-  box.replaceChildren(el('div', { className: 'verdict s-' + st }, el('i', { textContent: ico, ariaHidden: 'true' }), el('div', {}, txt, el('small', { textContent: seen && isCrit(st) ? `Señal de cambio marcada: ${S.senales[0].toLowerCase()}. Detén el uso hasta revisarla.` : ADVICE[st] }))), ...done.map(({ it, n, m }) => {
+  box.replaceChildren(el('div', { className: 'verdict s-' + st }, el('i', { textContent: ico, ariaHidden: 'true' }), el('div', {}, txt, el('small', { textContent: seen && isCrit(st) ? `Señal de cambio marcada: ${S.senales[0].toLowerCase()}. Detén el uso hasta revisarla.` : ADVICE[st] }))), ...(S.items.some(i => i.prop) ? [askConfirm()] : []), ...done.map(({ it, n, m }) => {
     const u = unit(it.kind), w = m.w, r = el('div', { className: 'res' }), nom = num(it.nom), lim = num(it.lim);
     r.append(el('p', {}, el('span', { textContent: `${letter(n)}. ${it.label || 'Medida'}` }), el('b', { textContent: `${fmt(m.v)} ± ${fmt(m.u)} ${u}` })));
     if (!w) { r.append(el('small', { textContent: 'Escribe la medida de la pieza nueva para calcular el desgaste.' })); return r; }
@@ -320,7 +355,7 @@ $('next').onclick = () => {
 const chip = (t, on, f) => { const b = el('button', { textContent: t, onclick: f }); b.ariaPressed = String(on); return b; };
 function choosePart(id) {
   S.tipo = id; S.senales = [];
-  if (id) { const P = PIEZAS[id]; S.items = [{ ...newItem('dist', P.dim), ...remembered(P.dim) }]; if (photo) nextTarget(); }
+  if (id) { const P = PIEZAS[id]; const modo = Detector.MODO[id]; S.items = [{ ...newItem('dist', P.dim), ...(modo && { modo, auto: true }), ...remembered(P.dim) }]; if (photo) { nextTarget(); autoEnds(); } }
 }
 // Última medida nueva y límite guardados para el mismo modelo, pieza y medida.
 function remembered(label) {
@@ -350,7 +385,7 @@ $('r-preset').onchange = () => {
 for (const [i, k] of [['r-w', 'w'], ['r-h', 'h'], ['r-len', 'len']]) $(i).oninput = () => { S.ref[k] = num($(i).value); update(); paint(); saveDraft(); };
 const again = auto => () => { push(); S.auto = auto; S.ref.pts = []; S.ref.swap = false; target = { t: 'ref' }; sel = null; flash = ''; buildItems(); refresh(); };
 $('r-auto').onclick = again(true); $('r-man').onclick = again(false);
-$('r-swap').onclick = () => { push(); S.ref.swap = !S.ref.swap; refresh(); };
+$('r-swap').onclick = () => { push(); S.ref.swap = !S.ref.swap; const it = S.items.find(i => i.prop); if (it) { it.pts = []; it.prop = false; nextTarget(); } refresh(); if (it) autoEnds(null, it); };
 const add = kind => () => { push(); const it = newItem(kind, kind === 'area' ? 'Área' : 'Medida'); S.items.push(it); if (Geo.calibrate(S.ref)) target = { t: it.id }; sel = null; flash = ''; buildItems(); refresh(); };
 $('add-dist').onclick = add('dist'); $('add-area').onclick = add('area');
 
@@ -364,16 +399,17 @@ async function toCanvas(blob) {
     g.imageSmoothingQuality = 'high'; g.drawImage(im, 0, 0, c.width, c.height); return c;
   } finally { URL.revokeObjectURL(url); }
 }
-function setPhoto(c) { photo = c; small = null; sel = null; flash = ''; hist = []; $('ai-out').replaceChildren(); fit(); }
+function setPhoto(c) { job++; busy = ''; photo = c; small = null; sel = null; flash = ''; hist = []; $('ai-out').replaceChildren(); fit(); }
 async function load(file) {
   if (!file) return;
   say('');
   let c; try { c = await toCanvas(file); } catch { return say('No pude abrir esa imagen. Prueba con una foto JPG o PNG.'); }
-  setPhoto(c); S.demo = false; S.ref.pts = []; S.ref.swap = false; S.items.forEach(i => { i.pts = []; i.seed = null; }); S.senales = [];
+  setPhoto(c); S.demo = false; S.ref.pts = []; S.ref.swap = false; S.items.forEach(i => { i.pts = []; i.seed = null; i.prop = false; if (i.modo) i.auto = true; }); S.senales = [];
   if (!S.items.length) S.items = [newItem('dist', 'Medida')];
   S.fecha = today(); target = { t: 'ref' }; S.step = 3;
   $('save-msg').textContent = ''; syncFields(); refresh(); fit(); paint();
   c.toBlob(b => b && idb('put', 'photo', b), 'image/jpeg', .93);
+  setTimeout(() => { if (c === photo) { autoSheet(); autoEnds(); } }, 60);
 }
 for (const i of ['f-cam', 'f-file']) $(i).onchange = e => { load(e.target.files[0]); e.target.value = ''; };
 if (!matchMedia('(pointer:coarse)').matches) $('take').hidden = true;
@@ -389,7 +425,7 @@ let dt; const saveDraft = () => { clearTimeout(dt); if (S && !S.demo) dt = setTi
 
 function startDemo() {
   const d = demoPhoto(); S = blank(); setPhoto(d.canvas); S.demo = true; S.ref.pts = d.ref;
-  S.items = [{ ...newItem('dist', 'Largo de punta'), id: 'a', pts: d.largo, nom: '320', lim: '242' }, { ...newItem('dist', 'Altura de punta'), id: 'b', pts: d.punta, nom: '100', lim: '40' }];
+  S.items = [{ ...newItem('dist', 'Largo de punta'), id: 'a', modo: 'largo', auto: false, pts: d.largo, nom: '320', lim: '242' }, { ...newItem('dist', 'Altura de punta'), id: 'b', pts: d.punta, nom: '100', lim: '40' }];
   Object.assign(S, { step: 4, fam: 'cargador', modelo: '994', tipo: 'punta', pieza: 'Punta 3 (ejemplo)', equipo: 'Cargador 02', fecha: today(), horas: '640' });
   target = { t: 'none' }; syncFields(); refresh();
 }
@@ -423,6 +459,7 @@ $('save').onclick = async () => {
   if (S.demo) return out.textContent = 'Este es el ejemplo. Pulsa «Medir mi pieza» para hacer una inspección real.';
   if (!S.pieza.trim()) { out.textContent = 'Escribe el identificador de la pieza.'; return $('m-pieza').focus(); }
   if (!ms.length) return out.textContent = 'Marca la referencia y al menos una medida antes de guardar.';
+  if (ms.some(a => a.it.prop)) return out.textContent = 'Antes de guardar, revisa los extremos propuestos y pulsa «Confirmar extremos».';
   b.disabled = true; out.textContent = 'Guardando…';
   const rec = { pieza: S.pieza.trim(), equipo: S.equipo.trim(), fam: S.fam, modelo: S.modelo, tipo: S.tipo, senales: S.senales, resp: S.resp.trim(), fecha: S.fecha || today(), horas: hours(S.horas), nota: S.nota.trim(), aviso: num(S.aviso) ?? 75, crit: num(S.crit) ?? 90, foto: null, creado: Date.now(),
     medidas: ms.map(({ it, m }) => ({ nombre: it.label.trim() || 'Medida', tipo: it.kind, valor: +m.v.toFixed(2), error: +m.u.toFixed(2), nueva: num(it.nom), limite: num(it.lim) })) };
