@@ -52,28 +52,33 @@ const Silueta = (() => {
 
   // Busca el giro, el volteo y la posición con que la usada calza mejor sobre la nueva.
   // Suma el borde que coincide y castiga el que sobresale: a una pieza gastada le falta material, no le sobra.
-  function align(nueva, usada) {
+  // Con `libre` también busca el tamaño: sirve para una foto sin hoja, donde la parte sin gastar hace de regla.
+  function align(nueva, usada, libre = false) {
     const N = resample(nueva, 160), A = axis(nueva), B = axis(usada), eN = extent(nueva, A.c, A.t), L = eN[1] - eN[0], f = field(N, L), P = resample(usada, 180);
-    const place = ([g, x, y, m]) => { const c = Math.cos(g), s = Math.sin(g); return q => { const u = q[0] - B.c[0], v = (q[1] - B.c[1]) * m; return [u * c - v * s + x, u * s + v * c + y]; }; };
+    const place = ([g, x, y, m, z]) => { const c = Math.cos(g) * z, s = Math.sin(g) * z; return q => { const u = q[0] - B.c[0], v = (q[1] - B.c[1]) * m; return [u * c - v * s + x, u * s + v * c + y]; }; };
     const score = (T, tau) => { const go = place(T); let s = 0; for (const q of P) { const d = f(...go(q)) / L; s += Math.exp(-((d / tau) ** 2)) - (d > 0 ? Math.min(1.5, d / .04) : 0); } return s / P.length; };
     const climb = (T, tau, step) => {
       let best = score(T, tau);
       for (let k = step; k > step / 40; k /= 2) for (let moved = true, n = 0; moved && n < 40; n++) {
         moved = false;
-        for (const [i, u] of [[0, k], [1, k * L], [2, k * L]]) for (const g of [u, -u]) { const Q = [...T]; Q[i] += g; const v = score(Q, tau); if (v > best + 1e-6) { best = v; T = Q; moved = true; } }
+        for (const [i, u] of [[0, k], [1, k * L], [2, k * L], ...(libre ? [[4, k]] : [])]) for (const g of [u, -u]) { const Q = [...T]; Q[i] = i === 4 ? Q[i] * Math.exp(g) : Q[i] + g; const v = score(Q, tau); if (v > best + 1e-6) { best = v; T = Q; moved = true; } }
       }
       return { T, best };
     };
-    const starts = [];
-    for (const m of [1, -1]) for (const turn of [0, Math.PI]) for (const end of [0, 1]) for (const j of [-.12, 0, .12]) {
-      const g = A.t - m * B.t + turn + j, e = extent(usada.map(place([g, 0, 0, m])), [0, 0], A.t), s = eN[end] - e[end];
-      starts.push([g, A.c[0] + s * Math.cos(A.t), A.c[1] + s * Math.sin(A.t), m]);
+    const starts = [], ancho = (p, a) => { const e = extent(p, a.c, a.t + Math.PI / 2); return e[1] - e[0]; }, z0 = libre ? ancho(nueva, A) / ancho(usada, B) : 1;
+    for (const m of [1, -1]) for (const turn of [0, Math.PI]) for (const end of [0, 1]) for (const j of [-.12, 0, .12]) for (const z of libre ? [z0 * .93, z0, z0 * 1.07] : [1]) {
+      const g = A.t - m * B.t + turn + j, e = extent(usada.map(place([g, 0, 0, m, z])), [0, 0], A.t), s = eN[end] - e[end];
+      starts.push([g, A.c[0] + s * Math.cos(A.t), A.c[1] + s * Math.sin(A.t), m, z]);
     }
     const top = starts.map(T => climb(T, .06, .04)).sort((a, b) => b.best - a.best).slice(0, 4).map(r => climb(r.T, .015, .01)).sort((a, b) => b.best - a.best)[0];
-    const go = place(top.T), pts = usada.map(go), D = P.map(q => f(...go(q)) / L);
+    // La base es el extremo donde las dos terminan juntas. Si son del mismo tipo, ahí los bordes coinciden.
+    const go = place(top.T), pts = usada.map(go), eU = extent(pts, A.c, A.t), lado = Math.abs(eU[0] - eN[0]) <= Math.abs(eU[1] - eN[1]) ? 0 : 1, fU = field(resample(pts, 160), L);
+    const zona = N.filter(q => Math.abs((q[0] - A.c[0]) * Math.cos(A.t) + (q[1] - A.c[1]) * Math.sin(A.t) - eN[lado]) < L * .3), base = zona.filter(q => Math.abs(fU(...q)) < L * .03).length / zona.length;
+    const D = P.map(q => f(...go(q)) / L);
     // dirección del eje de la nueva vista desde la usada, para medir las dos en el mismo sentido
-    const [g, , , m] = top.T, c = Math.cos(A.t - g), s = Math.sin(A.t - g) * m;
-    return { pts, L, axis: A.t, usedAxis: [c, s], calza: D.filter(d => Math.abs(d) < .025).length / D.length, sobra: D.filter(d => d > .04).length / D.length };
+    const [g, x, y, m, z] = top.T, c = Math.cos(A.t - g), s = Math.sin(A.t - g) * m;
+    const vuelta = q => { const a = (q[0] - x) / z, b = (q[1] - y) / z, C = Math.cos(g), S = Math.sin(g); return [a * C + b * S + B.c[0], (b * C - a * S) * m + B.c[1]]; }; // de la nueva a la usada
+    return { base, escala: z, vuelta, pts, L, axis: A.t, usedAxis: [c, s], calza: D.filter(d => Math.abs(d) < .025).length / D.length, sobra: D.filter(d => d > .04).length / D.length };
   }
 
   // Contorno girado para que el eje largo quede horizontal.

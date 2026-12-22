@@ -110,8 +110,9 @@ const Geo = (() => {
     if (!o || o.life == null) return 'none';
     if (o.life < -o.lu && o.life < -0.02) return 'odd';
     if (o.life >= 1) return 'change';
-    if (o.life * 100 >= crit || o.life + o.lu >= 1) return 'critical';
-    return o.life * 100 >= warn ? 'plan' : 'ok';
+    const pct = Math.round(o.life * 100); // el mismo entero que se muestra
+    if (pct >= crit || o.life + o.lu >= 1) return 'critical';
+    return pct >= warn ? 'plan' : 'ok';
   }
 
   // Tendencia lineal medida = a + b·horas; devuelve las horas a las que se llega al límite.

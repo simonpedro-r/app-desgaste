@@ -435,7 +435,7 @@ function startDemo() {
 const use = n => window.claude?.use ? window.claude.use(n).catch(() => null) : window.Equipo?.use(n) ?? Promise.resolve(null);
 const dbReady = use('db'), assetsReady = use('assets');
 let downloads = null, sample = null, recs = [], store = 'wait';
-use('downloads').then(d => { downloads = d ?? Local?.downloads ?? null; $('jpg').hidden = $('pdf').hidden = !downloads; Comparar.descargas(!!downloads); renderHist(); });
+use('downloads').then(d => { downloads = d ?? Local?.downloads ?? null; $('jpg').hidden = $('pdf').hidden = !downloads; Comparar.descargas(!!downloads); Revisar.descargas(!!downloads); renderHist(); });
 use('sample').then(async s => { if (!s) return; try { if (!(await s.limits()).images) return; } catch { return; } sample = s; $('ai').hidden = false; });
 const LOCAL = 'desgaste-mediciones', readLocal = () => { try { return JSON.parse(localStorage.getItem(LOCAL)) || []; } catch { return []; } };
 dbReady.then(db => {
@@ -614,13 +614,15 @@ addEventListener('claude:export', e => { if (recs.length) e.detail.setRows('#h-t
 
 // ---------- arranque ----------
 window.Equipo?.conectar({ estado: recStatus });
-Comparar.iniciar({ el, fmt, num, hours, today, toCanvas, idb, guardar, report, VERDICT, ADVICE });
+const UTIL = { el, fmt, num, hours, today, toCanvas, idb, guardar, report, VERDICT, ADVICE };
+Comparar.iniciar(UTIL); Revisar.iniciar(UTIL);
 function route() {
-  const v = ['medir', 'historial', 'guia', 'equipo'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'comparar';
-  for (const n of ['comparar', 'medir', 'historial', 'guia', 'equipo']) $('v-' + n).hidden = n !== v;
+  const v = ['comparar', 'piezas', 'medir', 'historial', 'guia', 'equipo'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'revisar';
+  for (const n of ['revisar', 'piezas', 'comparar', 'medir', 'historial', 'guia', 'equipo']) $('v-' + n).hidden = n !== v;
   for (const a of document.querySelectorAll('nav a')) a.hash === '#' + v ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current');
   if (v === 'medir') { fit(); paint(); } else scrollTo(0, 0);
   if (v === 'comparar') Comparar.ver();
+  if (v === 'revisar' || v === 'piezas') Revisar.ver();
   if (v === 'historial') drawChart();
 }
 addEventListener('hashchange', route);
