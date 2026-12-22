@@ -231,6 +231,6 @@ const Geo = (() => {
     const p = simplify(outline(r), Math.max(1.2, r.W / 700)).map(q => [q[0] + 0.5, q[1] + 0.5]);
     return p.length > 2 ? p : null;
   }
-  return { dist, homography, apply, orderQuad, isConvex, quadDims, calibrate, area, measure, wear, status, trend, findSheet, findPiece };
+  return { dist, homography, apply, orderQuad, isConvex, quadDims, calibrate, area, measure, wear, status, trend, outline, findSheet, findPiece };
 })();
 if (typeof module !== 'undefined') module.exports = Geo;
