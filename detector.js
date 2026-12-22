@@ -105,7 +105,8 @@ const Detector = (() => {
     })().catch(e => { loading = null; throw e; });
   }
   // Separa lo que hay en el punto p. Devuelve la región conectada, su borde y una nota de calidad de 0 a 1.
-  function segment(model, canvas, p, sheet) {
+  // Con `own` se queda con la región que contiene el punto, no con la más grande: hace falta cuando hay dos piezas iguales.
+  function segment(model, canvas, p, sheet, own = false) {
     const W = canvas.width, H = canvas.height;
     const res = model.segment(canvas, { keypoint: { x: p[0] / W, y: p[1] / H } }), conf = Float32Array.from(res.confidenceMasks[0].getAsFloat32Array());
     res.close();
@@ -116,6 +117,14 @@ const Detector = (() => {
       const list = [s]; lab[s] = 1; st.push(s);
       while (st.length) { const q = st.pop(), x = q % W; for (const n of [x > 0 ? q - 1 : -1, x < W - 1 ? q + 1 : -1, q - W, q + W]) if (n >= 0 && n < on.length && on[n] && !lab[n]) { lab[n] = 1; st.push(n); list.push(n); } }
       if (!best || list.length > best.length) best = list;
+    }
+    if (own) {
+      const i = Math.min(H - 1, Math.max(0, Math.round(p[1]))) * W + Math.min(W - 1, Math.max(0, Math.round(p[0])));
+      if (best && !best.includes(i)) {
+        if (!on[i]) return null;
+        const seen = new Uint8Array(W * H); best = [i]; seen[i] = 1;
+        for (let h = 0; h < best.length; h++) { const q = best[h], x = q % W; for (const n of [x > 0 ? q - 1 : -1, x < W - 1 ? q + 1 : -1, q - W, q + W]) if (n >= 0 && n < on.length && on[n] && !seen[n]) { seen[n] = 1; best.push(n); } }
+      }
     }
     if (!best) return null;
     const mask = new Uint8Array(W * H); let sure = 0, over = 0;
@@ -141,18 +150,37 @@ const Detector = (() => {
     const b = all.sort((x, y) => y.score - x.score)[0];
     return b && b.q > .55 ? b : null;
   }
-  async function pieceAt(canvas, p, sheet) { const r = segment(await load(), canvas, p, sheet); return r && r.q > .3 ? r : null; }
+  // Dos piezas separadas en la misma foto. Devuelve las que encuentre, primero la de silueta más grande.
+  async function findPair(canvas, img, sheet, stop = () => false) {
+    const model = await load(), all = [];
+    for (const p of seeds(img, sheet, 9)) {
+      await rest(); if (stop()) return [];
+      const r = segment(model, canvas, p, sheet, true);
+      if (!r || r.q < .5) continue;
+      const same = all.find(a => iou(a, r) > .8);
+      if (same) { same.votes++; if (r.q > same.q) Object.assign(same, r); } else all.push({ ...r, votes: 1 });
+    }
+    const hits = (a, b) => { let n = 0; for (let i = 0; i < a.mask.length; i += 3) n += a.mask[i] & b.mask[i]; return n * 3 / Math.min(a.count, b.count); };
+    for (const a of all) a.score = a.q * (1 + .2 * (a.votes - 1)) * Math.min(1, .5 + a.share * 8);
+    let best = null;
+    for (const a of all) for (const b of all) if (a.count > b.count && hits(a, b) < .1) { // dos piezas del mismo tipo tienen tamaños parecidos
+      const s = (a.score + b.score) * Math.min(1, .4 + b.count / a.count); if (!best || s > best.s) best = { s, r: [a, b] };
+    }
+    return best ? best.r : all.sort((a, b) => b.score - a.score).slice(0, 1);
+  }
+  async function pieceAt(canvas, p, sheet, own) { const r = segment(await load(), canvas, p, sheet, own); return r && r.q > .3 ? r : null; }
 
   // ---------- extremos ----------
   // Trabaja en el plano de la hoja (mm), así la inclinación de la foto no tuerce el eje. `k` es la escala
   // de la imagen reducida respecto de la foto; devuelve 2 puntos en coordenadas de la foto.
-  function ends(region, modo, H, k = 1) {
+  // Con `eje` (dirección en ese plano) no calcula el eje de la silueta: sirve para medir la usada en el mismo sentido que la nueva.
+  function ends(region, modo, H, k = 1, eje = null) {
     const { mask, W, edge } = region, T = p => H ? apply(H, p) : p, pts = [];
     for (let i = 0, step = Math.max(1, Math.floor(region.count / 6000)), n = 0; i < mask.length; i++) if (mask[i] && n++ % step === 0) pts.push(T([(i % W + .5) / k, (Math.floor(i / W) + .5) / k]));
     // cada píxel pesa lo que ocupa en el plano; con poca inclinación la diferencia es menor
     const mx = pts.reduce((s, p) => s + p[0], 0) / pts.length, my = pts.reduce((s, p) => s + p[1], 0) / pts.length;
     let a = 0, b = 0, c = 0; for (const p of pts) { const x = p[0] - mx, y = p[1] - my; a += x * x; b += x * y; c += y * y; }
-    const t = Math.atan2(2 * b, a - c) / 2, ux = Math.cos(t), uy = Math.sin(t);
+    const t = eje ? Math.atan2(eje[1], eje[0]) : Math.atan2(2 * b, a - c) / 2, ux = Math.cos(t), uy = Math.sin(t);
     const E = edge.map(p => { const q = [(p[0] + .5) / k, (p[1] + .5) / k], m = T(q), x = m[0] - mx, y = m[1] - my; return { p: q, s: x * ux + y * uy, t: y * ux - x * uy }; });
     const lo = (k, l) => l.reduce((m, e) => Math.min(m, e[k]), Infinity), hi = (k, l) => l.reduce((m, e) => Math.max(m, e[k]), -Infinity);
     const s0 = lo('s', E), s1 = hi('s', E), L = s1 - s0, near = (l, s, v) => l.reduce((m, e) => Math.abs(e.s - s) + Math.abs(e.t - v) < Math.abs(m.s - s) + Math.abs(m.t - v) ? e : m).p;
@@ -180,6 +208,6 @@ const Detector = (() => {
     };
     return [end(-1), end(1)];
   }
-  return { MODO, findSheet, findPiece, pieceAt, ends };
+  return { MODO, findSheet, findPiece, findPair, pieceAt, ends };
 })();
 if (typeof module !== 'undefined') module.exports = Detector;

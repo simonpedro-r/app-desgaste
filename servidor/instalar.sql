@@ -163,7 +163,7 @@ begin
   if para is null then return null; end if;
   select nombre into quien from public.miembros where usuario_id = new.autor;
   select string_agg(format('<li>%s: %s ± %s %s (límite %s)</li>', privado.html(m->>'nombre'), privado.html(replace(m->>'valor', '.', ',')), privado.html(replace(m->>'error', '.', ',')),
-    case m->>'tipo' when 'area' then 'cm²' else 'mm' end, coalesce(privado.html(replace(m->>'limite', '.', ',')), 'sin indicar')), '') into medidas
+    case m->>'tipo' when 'area' then 'cm²' when 'rel' then '% de la nueva' else 'mm' end, coalesce(privado.html(replace(m->>'limite', '.', ',')), 'sin indicar')), '') into medidas
     from jsonb_array_elements(case jsonb_typeof(d->'medidas') when 'array' then d->'medidas' else '[]' end) m;
   titulo := case new.estado when 'change' then 'Límite superado: ' else 'Alerta crítica: ' end || left(concat_ws(', ', nullif(d->>'pieza', ''), nullif(d->>'equipo', '')), 120);
   insert into privado.avisos (equipo_id, mensaje) values (new.equipo_id, jsonb_build_object(
