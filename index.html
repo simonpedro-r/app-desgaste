@@ -3,13 +3,19 @@
 <title>Desgaste por foto</title>
 <meta name="claude:search" content="Herramienta para medir desgaste de piezas mecánicas de minería a partir de una foto. La persona elige un equipo Caterpillar y la pieza, sube la foto con una hoja A4 u otra referencia, marca puntos o el contorno, y obtiene milímetros, porcentaje de vida consumida y margen de error, con alerta crítica cerca del límite, historial, proyección de cambio y normas mineras. Se ve como una foto grande con cotas y un panel azul de trazado. También: medidor de desgaste, wear measurement, inspección de revestimientos.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<meta name="theme-color" content="#27349c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="iconos/icono-192.png">
+<link rel="apple-touch-icon" href="iconos/icono-180.png">
+<link rel="stylesheet" href="fuentes/fuentes.css">
 <link rel="stylesheet" href="app.css">
 </head><body>
 <header>
   <h1>Desgaste por foto</h1>
   <nav aria-label="Secciones"><a href="#medir">Medir</a><a href="#historial">Alertas e historial <b id="badge" hidden></b></a><a href="#guia">Guía y normas</a></nav>
 </header>
+<p id="net" class="strip" role="status" hidden>Sin conexión. Puedes seguir midiendo y guardando en este dispositivo.</p>
+<div id="update" class="strip" role="status" hidden>Hay una versión nueva de la app. <button id="update-go">Actualizar</button><button id="update-no">Más tarde</button></div>
 
 <main id="v-medir">
   <ol id="steps" aria-label="Pasos"></ol>
@@ -79,7 +85,7 @@
         </div>
         <label>Responsable<input id="m-resp" autocomplete="name"></label>
         <label>Observaciones<textarea id="m-nota" rows="2"></textarea></label>
-        <div class="row"><button id="save" class="main">Guardar en el historial</button><button id="jpg" hidden>Descargar foto con cotas</button></div>
+        <div class="row"><button id="save" class="main">Guardar en el historial</button><button id="pdf" hidden>Informe PDF</button><button id="jpg" hidden>Descargar foto con cotas</button></div>
         <p id="save-msg" class="note" role="status"></p>
       </section>
       <section id="ai" hidden>
@@ -103,6 +109,7 @@
     <div id="h-sum"></div>
     <div id="chart"><svg id="svg" role="img"></svg><div id="tip" hidden></div></div>
     <table class="stack" id="h-table"><thead><tr><th>Fecha</th><th>Horas</th><th>Medida</th><th>Vida consumida</th><th>Estado</th><th>Foto</th><th></th></tr></thead><tbody></tbody></table>
+    <p id="h-msg" class="note" role="status"></p>
   </div>
 </main>
 
@@ -123,6 +130,12 @@
     <li><b>Apunta lo más de frente posible.</b> La hoja corrige la inclinación, pero con mucha inclinación crece el error.</li>
     <li><b>Mide siempre los mismos puntos.</b> La tendencia solo sirve si comparas el mismo lugar entre inspecciones.</li>
   </ol>
+  <section id="offline-help" hidden>
+    <h2>Usarla sin internet</h2>
+    <p id="offline-state">Guardando la app en este dispositivo…</p>
+    <p>Ábrela una vez con conexión antes de ir a faena. Lo más seguro es instalarla: algunos teléfonos borran los datos de páginas que no se usan en varios días. Para tenerla como una app más, en Android abre el menú de Chrome y elige «Agregar a la pantalla principal»; en iPhone toca Compartir en Safari y luego «Agregar a inicio». Después ábrela una vez desde ese ícono, todavía con conexión.</p>
+    <p>El historial y las fotos quedan solo en ese dispositivo. Si borras los datos del navegador, se pierden: descarga antes los informes o el CSV.</p>
+  </section>
   <h2>Qué puede y qué no puede medir</h2>
   <p>Mide lo que se ve de perfil: largo, altura, diámetro o espesor de un canto a la vista. En un revestimiento instalado el espesor no se ve en la foto: mídelo con la pieza de canto, en el borde expuesto o con ultrasonido.</p>
   <p>El margen ± refleja el error al marcar los puntos. No incluye la deformación de la lente ni una hoja mal puesta. Antes de decidir cambios con la app, compárala con un calibre en una pieza conocida.</p>
@@ -145,5 +158,5 @@
   <div class="scroll"><table id="cat-table"><thead><tr><th>Equipo</th><th>Modelos Caterpillar</th><th>Piezas</th></tr></thead><tbody></tbody></table></div>
   <p class="note">Modelos según la <a href="https://wheelercat.com/wp-content/uploads/2024/10/2024-Wheeler-Product-Line-FINAL.pdf">línea de productos 2024 de Wheeler Cat</a>. App independiente, sin relación con Caterpillar. Las medidas nuevas y los límites dependen del número de parte: consúltalos en el manual de servicio o con tu distribuidor.</p>
 </main>
-<script src="geo.js"></script><script src="catalogo.js"></script><script src="demo.js"></script><script src="detector.js"></script><script src="app.js"></script>
+<script src="plataforma.js"></script><script src="informe.js"></script><script src="geo.js"></script><script src="catalogo.js"></script><script src="demo.js"></script><script src="detector.js"></script><script src="app.js"></script>
 </body></html>

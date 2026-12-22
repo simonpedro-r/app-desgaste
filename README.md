@@ -27,21 +27,19 @@ En 84 fotos públicas de herramientas y objetos, varias con más de un objeto, a
 
 ## Cómo abrirla
 
-Descarga el proyecto con **Code > Download ZIP**, descomprímelo y abre `index.html` en el navegador. No hay que instalar nada. Abierta así no detecta la pieza, porque el navegador bloquea el modelo en archivos locales: marca los extremos a mano, o abre la app desde una dirección web para usar la detección.
+**En el celular o el computador:** https://simonpedro-r.github.io/app-desgaste/
 
-## Qué cambia fuera de Claude
+El enlace funciona cuando GitHub Pages está activado en **Settings > Pages** (rama `main`, carpeta `/ (root)`).
 
-La app se creó como página dentro de Claude y usa algunos servicios de esa plataforma.
+**Sin internet:** abre el enlace una vez con conexión. Para instalarla, en Android usa «Agregar a la pantalla principal» en el menú de Chrome; en iPhone, Compartir > «Agregar a inicio» en Safari, y ábrela una vez desde el ícono antes de quedarte sin señal. Cuando haya una versión nueva, la app avisa.
 
-| Función | En Claude | Con estos archivos |
-|---|---|---|
-| Medir, alertas, guía y normas | Sí | Sí |
-| Historial y tendencia | En línea | Solo en el navegador donde se guardó |
-| Foto guardada en el historial | Sí | No |
-| Descargar la foto con cotas y el CSV | Sí | No |
-| Revisión visual con Claude | Sí | No |
+**Desde los archivos:** descarga el proyecto con **Code > Download ZIP**, descomprímelo y abre `index.html`. Así no detecta la pieza, porque el navegador bloquea el modelo en archivos locales: los extremos se marcan a mano.
 
-Para tener estas funciones fuera de Claude hay que adaptar el código.
+## Dónde quedan los datos
+
+El historial y las fotos se guardan solo en el navegador donde mediste. Si borras los datos del navegador, se pierden: descarga antes los informes en PDF o el CSV.
+
+La app nació como página dentro de Claude. Allí el historial se guarda en línea y hay una revisión visual con Claude, que fuera de esa plataforma no aparece.
 
 ## Límites de la medición
 
@@ -58,6 +56,11 @@ Para tener estas funciones fuera de Claude hay que adaptar el código.
 | `app.css` | Diseño |
 | `app.js` | Pasos, marcas sobre la foto, historial y alertas |
 | `geo.js` | Cálculo de medidas, desgaste y margen de error |
+| `informe.js` | Informe en PDF |
+| `plataforma.js` | Descargas, fotos del historial y avisos de conexión fuera de Claude |
+| `sw.js` | Copia de la app para abrirla sin internet |
+| `manifest.webmanifest`, `iconos/` | Instalación en el celular |
+| `lib/`, `fuentes/` | jsPDF (licencia MIT) y letra Barlow (licencia OFL) |
 | `catalogo.js` | Equipos, modelos, piezas y señales de cambio |
 | `demo.js` | Foto simulada del ejemplo |
 | `detector.js` | Detección de la hoja, la pieza y sus extremos |

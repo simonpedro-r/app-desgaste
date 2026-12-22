@@ -69,3 +69,6 @@ dt{font-weight:600;margin-top:14px}dd{margin:2px 0 0;max-width:72ch}.scroll{over
 
 .ask{margin-top:12px;padding:12px 14px;background:var(--soft);border-radius:4px}.ask p{margin:0 0 10px}
 @media(max-width:600px){#hint{top:6px;padding:6px 10px;line-height:1.25}}
+.strip{margin:0;padding:8px max(16px,2vw);background:light-dark(#14172b,#eef0fb);color:light-dark(#fff,#14172b);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+#save{flex-basis:100%}

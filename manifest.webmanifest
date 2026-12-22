@@ -1,0 +1,17 @@
+{
+  "name": "Desgaste por foto",
+  "short_name": "Desgaste",
+  "description": "Mide el desgaste de piezas de minería a partir de una foto.",
+  "lang": "es",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#27349c",
+  "theme_color": "#27349c",
+  "icons": [
+    { "src": "iconos/icono-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "iconos/icono-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "iconos/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
