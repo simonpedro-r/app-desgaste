@@ -1,4 +1,4 @@
-// Pantallas: inicio (una foto), resultado (un color y un número) y los datos de la pieza nueva, que se escriben una vez.
+// Pantallas: inicio (una foto y las revisiones), resultado (un color y un número) y los datos de la pieza nueva, que se escriben una vez.
 (() => {
 const $ = id => document.getElementById(id), PIEZAS = 'desgaste2-piezas', ELEGIDA = 'desgaste2-elegida';
 const el = (t, p = {}, ...h) => { const e = Object.assign(document.createElement(t), p); e.append(...h); return e; };
@@ -18,9 +18,11 @@ function dibujo({ largo, ancho, lim, cotas, fuerte }) {
   const L = 268, A = Math.max(80, Math.min(190, L * ancho / largo)), x = 46, y = 34 + A / 2, h = A / 2, corte = lim ? x + L * lim / largo : 0;
   const forma = `M${x} ${y - h}H${x + L * .3}Q${x + L * .7} ${y - h * .82} ${x + L * .95} ${y - h * .34}Q${x + L} ${y - h * .2} ${x + L} ${y}Q${x + L} ${y + h * .2} ${x + L * .95} ${y + h * .34}Q${x + L * .7} ${y + h * .82} ${x + L * .3} ${y + h}H${x}Z`;
   const s = svg('svg', { viewBox: `0 0 340 ${A + 78}`, role: 'img', 'aria-label': 'Pieza vista de lado, con la punta a la derecha' });
-  s.append(svg('path', { d: forma, fill: '#fff', stroke: '#14181a', 'stroke-width': 2.5, 'stroke-dasharray': lim ? '7 5' : 'none' }));
-  const id = 'c' + Math.random().toString(36).slice(2), clip = svg('clipPath', { id }, svg('rect', { x: 0, y: 0, width: lim ? corte : 340, height: A + 78 }));
-  s.append(clip, svg('path', { d: forma, fill: '#14181a', 'clip-path': `url(#${id})` }), svg('circle', { cx: x + L * .15, cy: y, r: A * .1, fill: '#fff' }));
+  s.append(svg('path', { d: forma, fill: lim ? 'rgb(255 255 255 / .45)' : '#fff', stroke: '#14181a', 'stroke-width': 2.5, 'stroke-dasharray': lim ? '7 5' : 'none' }));
+  const id = 'c' + Math.random().toString(36).slice(2), acero = svg('linearGradient', { id: id + 'a', x2: 0, y2: 1 }, ...[[0, '#6d777c'], [.12, '#3b4347'], [.5, '#22282b'], [.88, '#14181a'], [1, '#050707']].map(([offset, c]) => svg('stop', { offset, 'stop-color': c }))), clip = svg('clipPath', { id }, svg('rect', { x: 0, y: 0, width: lim ? corte : 340, height: A + 78 }));
+  s.append(acero, clip, svg('path', { d: forma, fill: cotas ? '#14181a' : `url(#${id}a)`, 'clip-path': `url(#${id})` }));
+  if (!cotas) s.append(svg('path', { d: `M${x + 3} ${y - h * .86}H${x + L * .3}Q${x + L * .5} ${y - h * .8} ${x + L * .62} ${y - h * .64}`, fill: 'none', stroke: 'rgb(255 255 255 / .28)', 'stroke-width': 2.5, 'stroke-linecap': 'round' }), svg('path', { d: `M${x + L * .3} ${y - h}V${y + h}`, stroke: 'rgb(255 255 255 / .12)', 'stroke-width': 2 }), svg('circle', { cx: x + L * .15, cy: y, r: A * .13, fill: 'rgb(255 255 255 / .16)' }));
+  s.append(svg('circle', { cx: x + L * .15, cy: y, r: A * .1, fill: cotas ? '#fff' : '#ffc400' }));
   const linea = (x1, y1, x2, y2, f) => s.append(svg('path', { d: `M${x1} ${y1}L${x2} ${y2}` + (x1 === x2 ? `M${x1 - 6} ${y1}h12M${x1 - 6} ${y2}h12` : `M${x1} ${y1 - 6}v12M${x2} ${y2 - 6}v12`), stroke: '#14181a', 'stroke-width': f ? 5 : 1.8, fill: 'none' }));
   const texto = (t, a) => { const e = svg('text', a); e.textContent = t; s.append(e); };
   if (cotas) {
@@ -34,7 +36,8 @@ function dibujo({ largo, ancho, lim, cotas, fuerte }) {
 }
 function inicio() {
   const p = actual(); $('cual').hidden = !p; if (p) $('cual').textContent = p.nombre;
-  $('dibujo').replaceChildren(dibujo(p ? { ...p, lim: Medir.limite(p) } : { ...EJEMPLO }));
+  $('dibujo').replaceChildren(dibujo({ ...(p ?? EJEMPLO), lim: Medir.limite(p ?? EJEMPLO) }));
+  $('regla').textContent = p ? `${cuando(p)}. Foto de lado y entera.` : 'Sácale una foto de lado y entera. La app mide el desgaste.';
   $('inicio').hidden = !!X; $('resultado').hidden = !X;
 }
 
@@ -48,7 +51,7 @@ function lienzo(i) {
   c.getContext('2d').drawImage(i, 0, 0, c.width, c.height); return c;
 }
 async function revisar(foto, pieza, ejemplo = false) {
-  X = { foto, pieza, ejemplo }; inicio(); $('foto').replaceChildren(foto); scrollTo(0, 0);
+  X = { foto, pieza, ejemplo, nota: '' }; $('r-nota').value = $('r-guardada').textContent = ''; inicio(); $('foto').replaceChildren(foto); scrollTo(0, 0);
   if (!pieza) editar(); await buscar(X);
 }
 async function buscar(x, toque) {
@@ -64,7 +67,7 @@ async function buscar(x, toque) {
 const DICE = { nueva: ['bien', 'Está nueva', 'No se ve desgaste.'], bien: ['bien', 'Está buena', 'Puede seguir trabajando.'], aviso: ['aviso-cambio', 'Prepara el cambio', 'Le queda poca vida útil.'], critica: ['critica', 'Alerta crítica', 'Está llegando a su límite de uso.'], cambiar: ['critica', 'Hay que cambiarla', 'Llegó a su límite de uso.'] };
 function pintar() {
   if (!X) return; marcas(); const P = $('panel'), poner = (clase, ...h) => { P.className = 'panel ' + clase; P.replaceChildren(...h.filter(Boolean)); };
-  const mensaje = (t, s) => poner('', el('h2', { textContent: t }), el('p', { textContent: s })); $('compartir').hidden = true;
+  const mensaje = (t, s) => poner('', el('h2', { textContent: t }), el('p', { textContent: s })); $('compartir').hidden = $('r-caja').hidden = true; clearTimeout(espera); X.r = null;
   if (X.estado === 'buscando') return mensaje('Midiendo…', 'Buscando la pieza en la foto.');
   if (!X.pieza) return poner('', el('h2', { textContent: 'Falta un dato' }), el('p', { textContent: 'Para saber cuánto se gastó, la app necesita las medidas de la pieza nueva.' }), el('button', { className: 'boton', textContent: 'Escribir las medidas', onclick: () => editar() }));
   if (X.estado === 'dudosa' && !X.movido) return mensaje('¿Dónde está la pieza?', 'Tócala en la foto para medirla.');
@@ -75,7 +78,19 @@ function pintar() {
   const [clase, titulo, sub] = DICE[r.estado], cifra = (n, t) => el('div', {}, el('b', { textContent: n + ' %' }), t), lleno = el('i'); lleno.style.width = r.gastada + '%';
   poner(clase, el('div', {}, el('h2', { textContent: titulo }), el('p', { textContent: sub })), r.estado !== 'nueva' && el('div', { className: 'cifras' }, cifra(r.gastada, 'desgastada'), cifra(r.queda, 'de vida útil le queda')), r.estado !== 'nueva' && el('div', { className: 'barra', ariaHidden: 'true' }, lleno),
     el('p', { className: 'chico', textContent: `${X.ejemplo ? 'Ejemplo simulado. ' : ''}Mide unos ${mm(r.mm)} y se cambia a los ${mm(r.lim)}. Aproximado: ±${r.margen} puntos, o más si la foto está inclinada.` }));
-  $('compartir').hidden = self !== top;
+  $('compartir').hidden = self !== top; $('r-caja').hidden = X.ejemplo;
+  if (!X.ejemplo) espera = setTimeout(anotar, 700, X);
+}
+// La revisión se guarda sola, y se corrige si se mueven los puntos o se escribe dónde está.
+let espera = 0;
+const datosDe = x => ({ pieza: x.pieza.nombre, estado: x.r.estado, gastada: x.r.gastada, queda: x.r.queda, mm: x.r.mm, lim: x.r.lim, margen: x.r.margen, nota: x.nota, ejemplo: x.ejemplo, fecha: x.fecha ??= Date.now() });
+async function anotar(x) {
+  clearTimeout(espera); if (X !== x || !x.r || x.ejemplo) return;
+  try {
+    const d = datosDe(x), c = await fotoMarcada(), m = el('canvas', { width: 144, height: 144 }), k = Math.max(144 / c.width, 144 / c.height); m.getContext('2d').drawImage(c, (144 - c.width * k) / 2, (144 - c.height * k) / 2, c.width * k, c.height * k);
+    delete d.ejemplo; await Historial.guardar({ ...d, id: x.id ??= 'r' + x.fecha, foto: await new Promise(ok => c.toBlob(ok, 'image/jpeg', .85)), mini: m.toDataURL('image/jpeg', .8) });
+    if (X === x) $('r-guardada').textContent = 'Guardada en tus revisiones.';
+  } catch { if (X === x) $('r-guardada').textContent = 'No se pudo guardar en este navegador.'; }
 }
 // Acerca la foto a la pieza. La vista { x, y, w, h } es la parte de la foto que se ve y k, los píxeles de foto por punto de pantalla.
 function encuadrar() {
@@ -121,25 +136,30 @@ function marcas() {
 }
 
 // ---------- compartir el resultado como imagen ----------
-async function imagen() {
-  const { foto, r, vista: v } = X, [, titulo] = DICE[r.estado], W = 1200, H = Math.round(W * v.h / v.w), k = W / v.w, c = el('canvas', { width: W, height: H + 380 }), g = c.getContext('2d');
+async function fotoMarcada() {
+  const { foto, vista: v } = X, W = 1200, H = Math.round(W * v.h / v.w), k = W / v.w, c = el('canvas', { width: W, height: H }), g = c.getContext('2d');
+  g.fillStyle = '#14181a'; g.fillRect(0, 0, W, H); g.drawImage(foto, -v.x * k, -v.y * k, foto.width * k, foto.height * k);
   const s = $('foto').querySelector('svg').cloneNode(true); s.querySelectorAll('.punto').forEach(n => n.remove()); s.setAttribute('width', W); s.setAttribute('height', H);
-  const i = new Image(); i.src = 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(s)); await i.decode();
-  g.fillStyle = '#14181a'; g.fillRect(0, 0, W, H); g.drawImage(foto, -v.x * k, -v.y * k, foto.width * k, foto.height * k); g.drawImage(i, 0, 0, W, H);
-  const e = getComputedStyle($('panel')); g.fillStyle = e.backgroundColor; g.fillRect(0, H, W, 380); g.fillStyle = e.color; const t = (f, x, y, s) => { g.font = f + ' Archivo, sans-serif'; g.fillText(s, x, y, W - x - 40); };
-  t('750 84px', 48, H + 110, titulo); t(r.estado === 'nueva' ? '500 46px' : '700 56px', 48, H + 205, r.estado === 'nueva' ? 'No se ve desgaste' : `${r.gastada} % desgastada, ${r.queda} % de vida útil`);
-  t('500 36px', 48, H + 280, `${X.pieza.nombre}. Mide unos ${mm(r.mm)}, se cambia a los ${mm(r.lim)}.`); t('400 32px', 48, H + 335, `${X.ejemplo ? 'Ejemplo simulado. ' : ''}Medida aproximada por foto, ${new Date().toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short' })}`);
+  const i = new Image(); i.src = 'data:image/svg+xml,' + encodeURIComponent(new XMLSerializer().serializeToString(s)); await i.decode(); g.drawImage(i, 0, 0, W, H); return c;
+}
+const FONDO = { bien: ['#0a7a48', '#fff'], 'aviso-cambio': ['#f07c00', '#14181a'], critica: ['#c71c1c', '#fff'] };
+async function cartel(foto, d) {
+  const W = 1200, H = Math.round(W * foto.height / foto.width), c = el('canvas', { width: W, height: H + 380 }), g = c.getContext('2d'), [clase, titulo] = DICE[d.estado]; g.drawImage(foto, 0, 0, W, H);
+  g.fillStyle = FONDO[clase][0]; g.fillRect(0, H, W, 380); g.fillStyle = FONDO[clase][1]; const t = (f, x, y, s) => { g.font = f + ' Archivo, sans-serif'; g.fillText(s, x, y, W - x - 40); };
+  t('750 84px', 48, H + 110, titulo); t(d.estado === 'nueva' ? '500 46px' : '700 56px', 48, H + 205, d.estado === 'nueva' ? 'No se ve desgaste' : `${d.gastada} % desgastada, ${d.queda} % de vida útil`);
+  t('500 36px', 48, H + 280, `${d.nota ? d.nota + '. ' : ''}${d.pieza}. Mide unos ${mm(d.mm)}, se cambia a los ${mm(d.lim)}.`); t('400 32px', 48, H + 335, `${d.ejemplo ? 'Ejemplo simulado. ' : ''}Medida aproximada por foto, ${new Date(d.fecha).toLocaleString('es-CL', { dateStyle: 'medium', timeStyle: 'short', hour12: false })}`);
   return new File([await new Promise(ok => c.toBlob(ok, 'image/jpeg', .9))], 'desgaste.jpg', { type: 'image/jpeg' });
+}
+async function entregar(f) { // en el teléfono abre el menú de compartir; en el computador descarga
+  if (navigator.canShare?.({ files: [f] }) && matchMedia('(pointer:coarse)').matches) return navigator.share({ files: [f] });
+  const u = URL.createObjectURL(f); el('a', { href: u, download: f.name }).click(); setTimeout(() => URL.revokeObjectURL(u), 5000);
 }
 $('compartir').onclick = async () => {
   const b = $('compartir'); b.disabled = true;
-  try {
-    const f = await imagen();
-    if (navigator.canShare?.({ files: [f] }) && matchMedia('(pointer:coarse)').matches) await navigator.share({ files: [f] });
-    else { const u = URL.createObjectURL(f); el('a', { href: u, download: f.name }).click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
-  } catch (e) { if (e.name !== 'AbortError') { b.textContent = 'No se pudo compartir'; setTimeout(() => { b.textContent = 'Compartir'; }, 3000); } }
+  try { await entregar(await cartel(await fotoMarcada(), datosDe(X))); } catch (e) { if (e.name !== 'AbortError') { b.textContent = 'No se pudo compartir'; setTimeout(() => { b.textContent = 'Compartir'; }, 3000); } }
   b.disabled = false;
 };
+$('r-nota').oninput = () => { if (!X) return; X.nota = $('r-nota').value.trim(); clearTimeout(espera); espera = setTimeout(anotar, 700, X); };
 
 // ---------- la pieza nueva ----------
 let editando = null, revisado = false;
@@ -183,14 +203,17 @@ function recibir() {
 }
 
 // ---------- arranque ----------
+if (!matchMedia('(pointer:coarse)').matches) { // en el computador no hay cámara que abrir: queda un solo botón
+  document.querySelector('.boton [data-foto]').nextSibling.textContent = 'Elegir una foto'; document.querySelector('.enlace [data-foto]').parentElement.hidden = true;
+}
 document.querySelectorAll('[data-foto]').forEach(i => { i.onchange = async () => { const f = i.files[0]; i.value = ''; if (!f) return; try { revisar(await abrir(f), actual()); } catch { document.querySelector('h1').textContent = 'No pude abrir esa foto. Prueba con otra'; } }; });
 $('ejemplo').onclick = async () => { const i = new Image(); i.src = 'ejemplo.jpg'; try { await i.decode(); revisar(lienzo(i), EJEMPLO, true); } catch {} };
-$('otra').onclick = () => { X = null; inicio(); scrollTo(0, 0); };
+$('otra').onclick = async () => { if (X?.r && !X.ejemplo) await anotar(X); clearTimeout(espera); X = null; inicio(); scrollTo(0, 0); };
 $('cual').onclick = () => { lista(); $('lista').showModal(); };
 $('l-nueva').onclick = () => editar();
 document.querySelectorAll('[data-cerrar]').forEach(b => { b.onclick = () => b.closest('dialog').close(); });
 $('pieza').addEventListener('close', () => { if ($('lista').open) lista(); });
-addEventListener('hashchange', recibir); recibir(); inicio();
+addEventListener('hashchange', recibir); recibir(); inicio(); Historial.iniciar({ el, mm, DICE, cartel, entregar });
 setTimeout(() => Detector.cargar().catch(() => {}), 600);
 if ('serviceWorker' in navigator && self === top) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => r.active.postMessage('revisar')).catch(() => {});
 })();

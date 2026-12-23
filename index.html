@@ -5,7 +5,7 @@
 <title>Desgaste</title>
 <meta name="description" content="Saca una foto de la pieza y mira cuánto se ha gastado y cuánta vida útil le queda.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#ffc400">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="iconos/icono-192.png">
 <link rel="apple-touch-icon" href="iconos/icono-180.png">
@@ -14,21 +14,41 @@
 <body>
 
 <main id="inicio">
-  <button id="cual" class="cual" hidden></button>
-  <div id="dibujo" class="dibujo"></div>
-  <div class="pie">
-    <h1>Sácale una foto a la pieza, de lado y entera</h1>
-    <label class="boton"><input type="file" accept="image/*" capture="environment" data-foto>Sacar foto</label>
-    <div class="dos">
-      <label class="enlace"><input type="file" accept="image/*" data-foto>Elegir una foto</label>
-      <button id="ejemplo" class="enlace">Ver un ejemplo</button>
+  <section class="portada">
+    <button id="cual" class="cual" hidden></button>
+    <div id="dibujo" class="dibujo"></div>
+    <div class="pie">
+      <h1>¿Cuánta vida útil le queda?</h1>
+      <p id="regla">Sácale una foto de lado y entera. La app mide el desgaste.</p>
+      <label class="boton"><input type="file" accept="image/*" capture="environment" data-foto>Sacar foto</label>
+      <div class="dos">
+        <label class="enlace"><input type="file" accept="image/*" data-foto>Elegir una foto</label>
+        <button id="ejemplo" class="enlace">Ver un ejemplo</button>
+      </div>
     </div>
-  </div>
+  </section>
+
+  <section id="consejos" class="lado">
+    <h2>Para que la medida salga bien</h2>
+    <ul class="consejos">
+      <li><svg viewBox="0 0 96 72" aria-hidden="true"><path d="M14 18H40Q66 21 82 32Q86 36 82 40Q66 51 40 54H14Z" fill="#14181a"/><circle cx="26" cy="36" r="4" fill="#fff"/></svg><span><b>De lado</b>Que se vea la punta y la parte de atrás.</span></li>
+      <li><svg viewBox="0 0 96 72" aria-hidden="true"><path d="M6 18V6H20M76 6H90V18M90 54V66H76M20 66H6V54" fill="none" stroke="#14181a" stroke-width="4"/><path d="M22 24H42Q62 26 74 33Q77 36 74 39Q62 46 42 48H22Z" fill="#14181a"/></svg><span><b>Entera</b>Sin cortar ninguna orilla de la foto.</span></li>
+      <li><svg viewBox="0 0 96 72" aria-hidden="true"><rect x="32" y="4" width="32" height="18" rx="4" fill="#14181a"/><circle cx="48" cy="13" r="5" fill="#fff"/><path d="M48 26V50" stroke="#c71c1c" stroke-width="3" stroke-dasharray="5 4"/><rect x="12" y="54" width="72" height="12" rx="2" fill="#14181a"/></svg><span><b>De frente</b>Con el teléfono derecho, sin inclinarlo.</span></li>
+    </ul>
+    <p class="chico">Cada revisión queda guardada aquí con su foto.</p>
+  </section>
+
+  <section id="revisiones" class="lado" hidden>
+    <header><h2>Tus revisiones</h2><button id="informe" class="enlace">Informe PDF</button></header>
+    <div id="resumen" class="resumen"></div>
+    <div id="ultimas"></div>
+  </section>
 </main>
 
 <main id="resultado" hidden>
   <div id="foto" class="foto"></div>
   <section id="panel" class="panel" aria-live="polite"></section>
+  <label id="r-caja" class="r-nota" for="r-nota" hidden>¿Dónde está la pieza?<span class="campo"><input id="r-nota" autocomplete="off" maxlength="60" placeholder="Pala 3, diente 2"></span><small id="r-guardada" role="status"></small></label>
   <div class="pie acciones">
     <button id="otra" class="boton">Revisar otra</button>
     <button id="compartir" class="boton claro">Compartir</button>
@@ -67,8 +87,19 @@
   <button class="enlace" data-cerrar>Cerrar</button>
 </dialog>
 
+<dialog id="detalle" aria-labelledby="d-titulo">
+  <div id="d-cabeza"><h2 id="d-titulo"></h2><p id="d-cifra"></p></div>
+  <img id="d-foto" alt="Foto de la pieza con las líneas de medida">
+  <dl id="d-datos"></dl>
+  <label for="d-nota">¿Dónde está la pieza?<span class="campo"><input id="d-nota" autocomplete="off" maxlength="60" placeholder="Pala 3, diente 2"></span></label>
+  <p id="d-aviso" class="aviso mal" role="status"></p>
+  <div class="par"><button id="d-compartir" class="boton claro">Compartir</button><button id="d-pdf" class="boton claro">Informe PDF</button></div>
+  <div class="dos"><button id="d-borrar" class="enlace">Borrar</button><button class="enlace" data-cerrar>Cerrar</button></div>
+</dialog>
+
 <script src="medir.js"></script>
 <script src="detector.js"></script>
+<script src="historial.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
