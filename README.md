@@ -2,7 +2,7 @@
 
 Saca **una foto** de la pieza y la app dice si está nueva o cuánto se ha gastado, y cuánta vida útil le queda.
 
-![Inicio, datos de la pieza nueva y resultado](captura.png)
+![Resultado, revisiones guardadas y detalle](captura.png)
 
 *Ejemplo con imagen simulada.*
 
@@ -12,9 +12,11 @@ Saca **una foto** de la pieza y la app dice si está nueva o cuánto se ha gasta
 
 1. Toca **Sacar foto** y fotografía la pieza de lado, bien de frente y entera.
 2. La primera vez, escribe cómo es la pieza nueva: el largo, el ancho de atrás y cuándo hay que cambiarla (al gastarse un % o al medir menos de cierta medida).
-3. Mira el color: verde sigue, amarillo prepara el cambio (desde 75 %), rojo está en su límite (desde 90 %).
+3. Mira el color: verde sigue, naranja prepara el cambio (desde 75 %), rojo está en su límite (desde 90 %).
 
-Con **Enviar**, en la lista de piezas, las medidas llegan a otro teléfono por mensaje. Funciona sin internet después de abrirla una vez con conexión (descarga unos 16 MB). La foto no sale del teléfono.
+Cada revisión se guarda sola en el teléfono con su foto. Puedes anotar dónde está la pieza, ver cuántas hay por cambiar, compartir el resultado y crear un **informe en PDF**, con lo más urgente primero.
+
+Con **Enviar**, en la lista de piezas, las medidas llegan a otro teléfono por mensaje. Funciona sin internet después de abrirla una vez con conexión (descarga unos 16 MB). La foto no sale del teléfono, salvo que la compartas. Si borras los datos del navegador, se pierden las revisiones.
 
 ## Cómo mide
 
@@ -32,7 +34,8 @@ La parte de atrás de la pieza casi no se gasta, así que la app la usa como reg
 |---|---|
 | `index.html`, `estilo.css` | Pantallas y diseño |
 | `app.js` | Foto, resultado y datos de la pieza |
+| `historial.js` | Revisiones guardadas e informe en PDF |
 | `medir.js` | Cálculo del desgaste |
 | `detector.js`, `modelo/` | Encuentra la pieza en la foto (MediaPipe y MagicTouch, de Google, Apache 2.0) |
 | `sw.js`, `manifest.webmanifest`, `iconos/` | Uso sin internet e instalación |
-| `fuentes/` | Letra Archivo (licencia OFL) |
+| `lib/`, `fuentes/` | jsPDF (licencia MIT) y letra Archivo (licencia OFL) |
