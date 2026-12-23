@@ -1,276 +1,74 @@
 <!DOCTYPE html>
-<html lang="es"><head><meta charset="utf-8">
-<title>Desgaste por foto</title>
-<meta name="claude:search" content="Herramienta para medir desgaste de piezas mecánicas de minería a partir de una foto. El técnico toma una sola foto y la app dice si la pieza está nueva o qué porcentaje está desgastada, comparándola con la pieza nueva registrada. La persona sube una foto de la pieza nueva y otra de la usada, sin elegir máquina, y la app superpone las siluetas y calcula la diferencia, el porcentaje desgastado y la vida útil que queda según el límite indicado. También mide una sola pieza por equipo Caterpillar, con una hoja A4 u otra referencia, y obtiene milímetros, porcentaje de vida consumida y margen de error, con alerta crítica cerca del límite, historial, proyección de cambio y normas mineras. Se ve como una foto grande con cotas y un panel azul de trazado. También: medidor de desgaste, wear measurement, inspección de revestimientos.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#27349c">
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Desgaste</title>
+<meta name="description" content="Saca una foto de la pieza y mira cuánto se ha gastado y cuánta vida útil le queda.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="iconos/icono-192.png">
 <link rel="apple-touch-icon" href="iconos/icono-180.png">
-<link rel="stylesheet" href="fuentes/fuentes.css">
-<link rel="stylesheet" href="app.css">
-<link rel="stylesheet" href="equipo.css">
-</head><body>
-<header>
-  <h1>Desgaste por foto</h1>
-  <nav aria-label="Secciones"><a href="#revisar">Revisar</a><a href="#piezas">Piezas nuevas</a><a href="#historial">Historial <b id="badge" hidden></b></a><a href="#equipo" id="nav-equipo" hidden>Equipo</a><a href="#guia">Guía</a></nav>
-</header>
-<p id="net" class="strip" role="status" hidden>Sin conexión. Puedes seguir midiendo y guardando en este dispositivo.</p>
-<div id="update" class="strip" role="status" hidden>Hay una versión nueva de la app. <button id="update-go">Actualizar</button><button id="update-no">Más tarde</button></div>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
 
-<main id="v-revisar">
-  <div id="r-inicio">
-    <h2>¿Está nueva o desgastada?</h2>
-    <div id="r-tipos"><p class="note">Pieza que vas a revisar</p><div class="chips" id="r-chips"></div></div>
-    <p id="r-como">Toma la foto de frente y de lado a la pieza, entera y sin nada que la tape.</p>
-    <div class="row big"><label class="btn main" id="r-cam">Tomar foto<input type="file" accept="image/*" capture="environment"></label><label class="btn main">Elegir foto<input type="file" accept="image/*"></label></div>
-    <div id="r-falta" class="ask"><p><b>Primero, una sola vez:</b> muéstrale a la app cómo es la pieza nueva y hasta cuándo se permite el desgaste. Después basta una foto para revisar cada pieza.</p><a class="btn main" href="#piezas">Registrar la pieza nueva</a></div>
-    <div class="row"><button id="r-demo">Ver un ejemplo</button></div>
-    <p class="note otras">Otras formas de medir: <a href="#comparar">comparar dos fotos</a>, <a href="#medir">medir por equipo</a>.</p>
-  </div>
-  <div id="r-fin" hidden>
-    <p id="r-sim" class="note" hidden>Ejemplo con imagen y valores simulados.</p>
-    <div id="r-res" aria-live="polite"></div>
-    <canvas id="r-cv" aria-label="Foto con el contorno de la pieza. Toca la pieza si la app tomó otra cosa."></canvas>
-    <p id="r-nota" class="note" role="status"></p>
-    <div id="r-acc">
-      <label>¿Cuál pieza es? (opcional)<input id="r-id" list="piezas" placeholder="Diente 3" autocomplete="off"></label>
-      <div class="row"><button id="r-save" class="main">Guardar</button><button id="r-pdf" hidden>Informe PDF</button></div>
-      <p id="r-msg" class="note" role="status"></p>
+<main id="inicio">
+  <button id="cual" class="cual" hidden></button>
+  <div id="dibujo" class="dibujo"></div>
+  <div class="pie">
+    <h1>Sácale una foto a la pieza, de lado y entera</h1>
+    <label class="boton"><input type="file" accept="image/*" capture="environment" data-foto>Sacar foto</label>
+    <div class="dos">
+      <label class="enlace"><input type="file" accept="image/*" data-foto>Elegir una foto</label>
+      <button id="ejemplo" class="enlace">Ver un ejemplo</button>
     </div>
-    <div class="row"><button id="r-otra">Revisar otra pieza</button></div>
   </div>
 </main>
 
-<main id="v-piezas" hidden>
-  <h2>Piezas nuevas registradas</h2>
-  <p>Se registra una sola vez por cada tipo de pieza. La app compara con ella cada foto que tomes después.</p>
-  <div id="p-lista"></div>
-  <p id="p-aviso" class="note" role="status"></p>
-  <section id="p-form">
-    <h2>Registrar una pieza nueva</h2>
-    <p>Toma la foto de la pieza sin uso, de lado y de frente a la cámara. Con una hoja A4 o carta al lado también tendrás los milímetros.</p>
-    <div class="row big" id="p-fotos"><label class="btn main" id="p-cam">Tomar foto<input type="file" accept="image/*" capture="environment"></label><label class="btn main">Elegir foto<input type="file" accept="image/*"></label></div>
-    <canvas id="p-cv" hidden aria-label="Foto con el contorno de la pieza nueva. Toca la pieza si la app tomó otra cosa."></canvas>
-    <p id="p-nota" class="note" role="status"></p>
-    <div id="p-datos" hidden>
-      <label>Hoja en la foto<select id="p-hoja"><option value="a4">Hoja A4</option><option value="carta">Hoja carta</option></select></label>
-      <label>Nombre del tipo de pieza<input id="p-nombre" placeholder="Diente de balde" autocomplete="off"></label>
-      <label>Qué medida se gasta<select id="p-modo"><option value="largo">El largo (dientes, puntas)</option><option value="min">El ancho o espesor (bujes, barras)</option><option value="max">El diámetro de una cara redonda</option></select></label>
-      <label id="p-mmbox">¿Cuánto mide? (mm, opcional)<input id="p-mm" inputmode="decimal" autocomplete="off"></label>
-      <div class="pair"><label>¿Hasta cuándo se permite el desgaste?<select id="p-forma"><option value="pct">Desgaste máximo en %</option><option value="mm">Desgaste máximo en mm</option><option value="min">Medida mínima en mm</option></select></label><label>Valor (<span id="p-uni">%</span>)<input id="p-limite" inputmode="decimal" autocomplete="off"></label></div>
-      <p id="p-res" class="note"></p>
-      <div class="row"><button id="p-save" class="main">El contorno está bien: guardar</button><button id="p-cancel">Cancelar</button></div>
-      <p id="p-msg" class="note warn" role="alert"></p>
-    </div>
-  </section>
+<main id="resultado" hidden>
+  <div id="foto" class="foto"></div>
+  <section id="panel" class="panel" aria-live="polite"></section>
+  <div class="pie acciones">
+    <button id="otra" class="boton">Revisar otra</button>
+    <button id="compartir" class="boton claro">Compartir</button>
+  </div>
 </main>
 
-<main id="v-comparar" hidden>
-  <div class="head"><h2>Compara una pieza nueva con una usada</h2><button id="c-otra" hidden>Comparar otra</button></div>
-  <div class="row modo" role="group" aria-label="Cuántas fotos"><button data-cmodo="dos">Dos fotos</button><button data-cmodo="una">Una foto con las dos piezas</button></div>
-  <p id="c-como"></p>
-  <p id="c-demo" class="note" hidden>Ejemplo con imágenes y valores simulados.</p>
-  <template id="c-plantilla">
-    <div class="ftop"><h3></h3><button class="quitar" hidden>Quitar</button></div>
-    <div class="vacia"><label class="btn main camara">Tomar foto<input type="file" accept="image/*" capture="environment"></label><label class="btn main">Elegir foto<input type="file" accept="image/*"></label></div>
-    <div class="guardada" hidden></div>
-    <div class="llena" hidden>
-      <canvas aria-label="Foto con el contorno de la pieza y sus dos extremos. Toca la pieza para detectarla o arrastra los círculos."></canvas>
-      <p class="estado note" role="status"></p>
-      <div class="focos row" role="group" aria-label="Qué pieza vas a corregir"><button data-foco="nueva">Corregir la nueva</button><button data-foco="usada">Corregir la usada</button></div>
-      <div class="row"><button class="ampliar">Ampliar</button></div>
-      <details><summary>Corregir marcas</summary>
-        <label>Hoja que aparece en la foto<select class="hoja"><option value="a4">Hoja A4 (297 × 210 mm)</option><option value="carta">Hoja carta (279 × 216 mm)</option><option value="tarjeta">Tarjeta bancaria (márcala a mano)</option></select></label>
-        <div class="row"><button class="m-pieza">Marcar la pieza a mano</button><button class="m-hoja">Marcar la hoja a mano</button><button class="girar">Girar la hoja</button><button class="auto">Detectar de nuevo</button></div>
-      </details>
+<dialog id="pieza" aria-labelledby="p-titulo">
+  <form id="p-form" novalidate>
+    <h2 id="p-titulo">¿Cómo es esta pieza cuando está nueva?</h2>
+    <p class="chico">Se escribe una sola vez.</p>
+    <div id="p-dibujo" class="dibujo"></div>
+    <div class="par">
+      <label for="p-largo">Largo<span class="campo"><input id="p-largo" inputmode="decimal" autocomplete="off"><i>mm</i></span></label>
+      <label for="p-ancho">Ancho atrás<span class="campo"><input id="p-ancho" inputmode="decimal" autocomplete="off"><i>mm</i></span></label>
     </div>
-  </template>
-  <div id="c-pares"><section class="foto" id="c-foto-nueva"></section><section class="foto" id="c-foto-usada"></section></div>
-  <section class="foto" id="c-foto-ambas" hidden></section>
-  <p id="c-msg" class="note warn" role="alert"></p>
-  <label id="c-refbox" hidden>O usa una pieza nueva que ya guardaste<select id="c-refs"></select></label>
-  <p id="c-aviso2" class="ask" role="status" hidden></p>
-  <div class="row"><button id="c-ejemplo">Ver un ejemplo</button><button id="c-cambiar" hidden>Intercambiar nueva y usada</button><button id="c-refdel" hidden>Borrar esta pieza guardada</button></div>
-
-  <div id="c-abajo">
-    <section>
-      <h2>¿Hasta cuándo se permite el desgaste?</h2>
-      <div class="pair">
-        <label>Lo voy a indicar como<select id="c-forma"><option value="pct">Desgaste máximo en %</option><option value="mm">Desgaste máximo en mm</option><option value="min">Medida mínima en mm</option></select></label>
-        <label>Valor (<span id="c-lim-u">%</span>)<input id="c-limite" inputmode="decimal" autocomplete="off"></label>
+    <fieldset>
+      <legend>¿Cuándo hay que cambiarla?</legend>
+      <div class="opciones">
+        <label><input type="radio" name="forma" value="pct" checked><span>Al gastarse un %</span></label>
+        <label><input type="radio" name="forma" value="min"><span>Al medir menos de</span></label>
       </div>
-      <p class="note">Ese valor sale del manual, de tu pauta o de tu jefatura. La app lo recuerda.</p>
-      <label id="c-mmbox" hidden>¿Cuánto mide la pieza nueva? (mm, opcional)<input id="c-nuevamm" inputmode="decimal" autocomplete="off"></label>
-      <div class="pair">
-        <label>Qué medida se gasta<select id="c-medida"><option value="largo">El largo (dientes, puntas)</option><option value="min">El ancho o espesor (bujes, barras)</option><option value="max">El diámetro de una cara redonda</option></select></label>
-        <label>Horas de uso (opcional)<input id="c-horas" inputmode="numeric" autocomplete="off"></label>
-      </div>
-      <details><summary>Ajustes de alerta</summary><div class="pair"><label>Aviso desde (% desgastada)<input id="c-avisa" inputmode="numeric"></label><label>Alerta crítica desde (%)<input id="c-critica" inputmode="numeric"></label></div></details>
-    </section>
-    <section class="caja"><h2>Resultado</h2><div id="c-res" aria-live="polite"></div></section>
-  </div>
-  <section id="c-dif" hidden><h2>Diferencia entre las dos</h2><canvas id="c-difcv" role="img"></canvas><p class="leyenda"><span class="l-usada">Lo que queda</span><span class="l-falta">Lo que se gastó</span></p><p id="c-difnota" class="note"></p></section>
-  <section id="c-guardar" hidden>
-    <h2>Guardar</h2>
-    <div class="two"><label>Nombre de la pieza<input id="c-pieza" list="piezas" placeholder="Diente 3" autocomplete="off"></label><label>Fecha<input id="c-fecha" type="date"></label><label>Responsable<input id="c-resp" autocomplete="name"></label><label>Observaciones<input id="c-nota" autocomplete="off"></label></div>
-    <div class="row"><button id="c-save" class="main">Guardar en el historial</button><button id="c-pdf" hidden>Informe PDF</button></div>
-    <p id="c-save-msg" class="note" role="status"></p>
-    <details id="c-saveref"><summary>Guardar la pieza nueva para no volver a fotografiarla</summary><div class="pair"><label>Nombre<input id="c-refnom" placeholder="Diente nuevo, tipo A" autocomplete="off"></label><button id="c-refgo">Guardar pieza nueva</button></div><p id="c-refmsg" class="note" role="status"></p></details>
-  </section>
-</main>
+      <span class="campo"><input id="p-limite" inputmode="decimal" autocomplete="off" aria-label="Límite para cambiarla"><i id="p-unidad">%</i></span>
+    </fieldset>
+    <label for="p-nombre">Nombre<span class="campo"><input id="p-nombre" autocomplete="off" maxlength="40" placeholder="Diente de balde"></span></label>
+    <p id="p-aviso" class="aviso" role="status"></p>
+    <button class="boton">Guardar</button>
+    <button type="button" class="enlace" data-cerrar>Cancelar</button>
+  </form>
+</dialog>
 
-<main id="v-medir" hidden>
-  <ol id="steps" aria-label="Pasos"></ol>
-  <div id="work">
-  <section id="stage" aria-label="Foto y marcas">
-    <canvas id="cv" tabindex="0" aria-label="Foto de la pieza. Toca para marcar puntos, arrastra un punto para ajustarlo o usa las flechas del teclado."></canvas>
-    <p id="hint" role="status"></p>
-    <div id="zoom"><button id="zin" aria-label="Acercar">+</button><button id="zout" aria-label="Alejar">−</button><button id="zfit">Ver todo</button><button id="undo">Deshacer</button></div>
-    <p id="demo-tag">Ejemplo con imagen y valores simulados</p>
-  </section>
-  <div id="panel">
-    <div data-step="1">
-      <h2>¿Qué equipo vas a revisar?</h2>
-      <div id="fams" class="tiles"></div>
-      <div id="modelbox"><h2>Modelo</h2><div id="models" class="chips"></div></div>
-      <h2>Pieza</h2>
-      <div id="parts" class="chips"></div>
-      <p id="tipo-hint" class="note"></p>
-    </div>
+<dialog id="lista" aria-labelledby="l-titulo">
+  <h2 id="l-titulo">¿Qué pieza vas a revisar?</h2>
+  <div id="l-piezas"></div>
+  <p id="l-aviso" class="chico" role="status"></p>
+  <button id="l-nueva" class="boton claro">Agregar otra pieza</button>
+  <button class="enlace" data-cerrar>Cerrar</button>
+</dialog>
 
-    <div data-step="2">
-      <h2>Toma la foto con una hoja al lado de la pieza</h2>
-      <p id="foto-como"></p>
-      <svg class="guide" viewBox="0 0 760 300" role="img" aria-label="La hoja debe estar a la misma altura que la cara que se mide."><use href="#guide-art"/></svg>
-      <div class="row big"><label class="btn main" id="take">Tomar foto<input id="f-cam" type="file" accept="image/*" capture="environment"></label>
-        <label class="btn main" id="pick">Elegir foto<input id="f-file" type="file" accept="image/*"></label></div>
-      <p id="msg" role="alert" hidden></p>
-      <p class="note"><a href="#guia">Consejos para una medida más exacta</a></p>
-    </div>
-
-    <div data-step="3">
-      <section>
-        <h2>Referencia de tamaño</h2>
-        <div class="two">
-          <label>Objeto en la foto<select id="r-preset">
-            <option value="a4">Hoja A4 (297 × 210 mm)</option><option value="carta">Hoja carta (279 × 216 mm)</option>
-            <option value="tarjeta">Tarjeta bancaria (85,6 × 54 mm)</option><option value="otro">Otro rectángulo</option><option value="line">Regla o medida conocida</option></select></label>
-          <div id="r-dims" class="pair"><label>Largo (mm)<input id="r-w" inputmode="decimal"></label><label>Ancho (mm)<input id="r-h" inputmode="decimal"></label></div>
-          <label id="r-lenbox">Distancia real (mm)<input id="r-len" inputmode="decimal"></label>
-        </div>
-        <div class="row"><button id="r-auto">Detectar tocando la hoja</button><button id="r-man">Marcar a mano</button><button id="r-swap">Girar medidas</button></div>
-        <p id="r-note" class="note"></p>
-      </section>
-      <section>
-        <h2>Medidas de la pieza</h2>
-        <p class="note" id="lim-note">Escribe la medida nueva y el límite de cambio del manual o de tu pauta. La app los recuerda para el mismo modelo y pieza.</p>
-        <div id="items"></div>
-        <div class="row"><button id="add-dist">Añadir distancia</button><button id="add-area">Añadir contorno</button></div>
-        <details><summary>Ajustes de alerta y precisión</summary>
-          <div class="pair"><label>Aviso desde (% de vida)<input id="m-aviso" inputmode="numeric"></label><label>Alerta crítica desde (%)<input id="m-crit" inputmode="numeric"></label></div>
-          <p class="note">Si la cara medida está más cerca de la cámara que la referencia, la medida sale mayor. Indica ambas distancias para corregirlo.</p>
-          <div class="pair"><label>Altura sobre la referencia (mm)<input id="c-h" inputmode="decimal"></label><label>Cámara a referencia (mm)<input id="c-d" inputmode="decimal"></label></div>
-        </details>
-      </section>
-    </div>
-
-    <div data-step="4">
-      <section id="result" aria-live="polite"></section>
-      <section id="signbox"><h2>¿Ves alguna de estas señales?</h2><div id="signs"></div></section>
-      <section>
-        <h2>Guardar la inspección</h2>
-        <div class="two">
-          <label>Pieza (identificador)<input id="m-pieza" list="piezas" placeholder="Punta 3, juego A" autocomplete="off"></label><datalist id="piezas"></datalist>
-          <label>Equipo n.º<input id="m-equipo" placeholder="Pala 02" autocomplete="off"></label>
-          <label>Fecha<input id="m-fecha" type="date"></label>
-          <label>Horas de uso de la pieza<input id="m-horas" inputmode="numeric"></label>
-        </div>
-        <label>Responsable<input id="m-resp" autocomplete="name"></label>
-        <label>Observaciones<textarea id="m-nota" rows="2"></textarea></label>
-        <div class="row"><button id="save" class="main">Guardar en el historial</button><button id="pdf" hidden>Informe PDF</button><button id="jpg" hidden>Descargar foto con cotas</button></div>
-        <p id="save-msg" class="note" role="status"></p>
-      </section>
-      <section id="ai" hidden>
-        <h2>Revisión visual con Claude</h2>
-        <p class="note">Claude mira la foto y describe el patrón de desgaste y posibles grietas. Es una opinión visual: no cambia las medidas ni sustituye una inspección.</p>
-        <button id="ai-go">Revisar esta foto</button>
-        <div id="ai-out" aria-live="polite"></div>
-      </section>
-    </div>
-    <div id="foot"><button id="back">Atrás</button><button id="next" class="main">Siguiente</button></div>
-  </div></div>
-</main>
-
-<main id="v-historial" hidden>
-  <div class="head"><h2>Estado de las piezas</h2><button id="csv" hidden>Descargar CSV</button></div>
-  <p id="h-state" class="note"></p>
-  <div id="h-body" hidden>
-    <div id="board"></div>
-    <h2>Tendencia</h2>
-    <div class="two pickers"><label>Pieza<select id="h-pieza"></select></label><label>Medida<select id="h-punto"></select></label></div>
-    <div id="h-sum"></div>
-    <div id="chart"><svg id="svg" role="img"></svg><div id="tip" hidden></div></div>
-    <table class="stack" id="h-table"><thead><tr><th>Fecha</th><th>Horas</th><th>Medida</th><th>Vida consumida</th><th>Estado</th><th>Foto</th><th></th></tr></thead><tbody></tbody></table>
-    <p id="h-msg" class="note" role="status"></p>
-  </div>
-</main>
-
-<main id="v-equipo" hidden>
-  <h2>Equipo</h2>
-  <div id="eq-body"></div>
-</main>
-
-<main id="v-guia" hidden>
-  <h2>Cómo tomar la foto</h2>
-  <svg class="guide" viewBox="0 0 760 300" role="img" aria-label="Izquierda: hoja a la misma altura que la cara medida, correcto. Derecha: hoja en el piso y pieza alta, incorrecto."><g id="guide-art">
-    <g id="g1"><path class="ray" d="M185 48 60 206M185 48 330 206"/><rect class="cam" x="160" y="22" width="50" height="28" rx="4"/><circle class="lens" cx="185" cy="50" r="8"/>
-      <rect class="pc" x="195" y="206" width="120" height="50"/><rect class="sup" x="68" y="212" width="100" height="44"/><rect class="sh" x="62" y="204" width="112" height="7"/><path class="fl" d="M30 257H350"/>
-      <text x="68" y="196">hoja</text><text x="222" y="196">cara medida</text><text class="b" x="30" y="288">Bien: misma altura</text></g>
-    <g transform="translate(390 0)"><path class="ray" d="M185 48 60 252M185 48 330 206"/><rect class="cam" x="160" y="22" width="50" height="28" rx="4"/><circle class="lens" cx="185" cy="50" r="8"/>
-      <rect class="pc" x="195" y="206" width="120" height="50"/><rect class="sh bad" x="62" y="250" width="112" height="7"/><path class="fl" d="M30 257H350"/>
-      <text x="68" y="240">hoja</text><text x="222" y="196">cara medida</text><text class="b" x="30" y="288">Mal: hoja en el piso</text></g>
-  </g></svg>
-  <ol>
-    <li><b>Limpia la pieza y su borde.</b> El barro y el material pegado se miden como metal.</li>
-    <li><b>Pon la hoja en el mismo plano que la cara que vas a medir,</b> plana y lo más cerca posible. Si la cara queda 50 mm más arriba que la hoja y la cámara está a 1,5 m, la medida sale cerca de un 3 % mayor.</li>
-    <li><b>Aléjate de 1 a 2 metros y usa el zoom.</b> De cerca o con gran angular, los bordes se curvan y la app no corrige esa deformación.</li>
-    <li><b>Apunta lo más de frente posible.</b> La hoja corrige la inclinación, pero con mucha inclinación crece el error.</li>
-    <li><b>Mide siempre los mismos puntos.</b> La tendencia solo sirve si comparas el mismo lugar entre inspecciones.</li>
-  </ol>
-  <section id="offline-help" hidden>
-    <h2>Usarla sin internet</h2>
-    <p id="offline-state">Guardando la app en este dispositivo…</p>
-    <p>Ábrela una vez con conexión antes de ir a faena. Lo más seguro es instalarla: algunos teléfonos borran los datos de páginas que no se usan en varios días. Para tenerla como una app más, en Android abre el menú de Chrome y elige «Agregar a la pantalla principal»; en iPhone toca Compartir en Safari y luego «Agregar a inicio». Después ábrela una vez desde ese ícono, todavía con conexión.</p>
-    <p>Sin una cuenta de equipo, el historial y las fotos quedan solo en ese dispositivo. Si borras los datos del navegador, se pierden: descarga antes los informes o el CSV.</p>
-  </section>
-  <h2>Revisar con una sola foto</h2>
-  <p>Una foto no dice por sí sola cuánto medía la pieza cuando era nueva. Por eso la app necesita que registres una vez la pieza nueva y su límite. Después hace calzar la silueta de tu foto con la registrada por la parte que no se gasta, y lo que falta es el desgaste.</p>
-  <p>Sin hoja, esa parte sin gastar sirve de regla: toma la foto bien de frente, porque la inclinación no se corrige. Con una hoja al lado la medida es más exacta. Las piezas que se gastan en el ancho o el diámetro siempre necesitan la hoja.</p>
-  <h2>Comparar una pieza nueva con una usada</h2>
-  <p>La app busca las dos piezas, toma como nueva la de silueta más grande y las superpone por la parte que no se gastó. Las dos deben ser del mismo tipo y estar fotografiadas desde el mismo lado.</p>
-  <p>El porcentaje desgastado va de 0 % (como la nueva) a 100 % (llegó al límite que indicaste). Por ejemplo, si la nueva mide 300 mm y se permite gastar un 40 %, el cambio es a los 180 mm; una pieza de 240 mm va por la mitad: 50 % desgastada y 50 % de vida útil. Para medidas que crecen con el desgaste, como el paso de cadena, usa «Medir por equipo».</p>
-  <h2>Qué puede y qué no puede medir</h2>
-  <p>Mide lo que se ve de perfil: largo, altura, diámetro o espesor de un canto a la vista. En un revestimiento instalado el espesor no se ve en la foto: mídelo con la pieza de canto, en el borde expuesto o con ultrasonido.</p>
-  <p>El margen ± refleja el error al marcar los puntos. No incluye la deformación de la lente ni una hoja mal puesta. Antes de decidir cambios con la app, compárala con un calibre en una pieza conocida.</p>
-  <h2>Detección automática</h2>
-  <p>Al abrir la foto, la app busca la hoja y la pieza y propone los dos extremos con una línea punteada. Revísalos siempre: hay que confirmarlos antes de guardar. Funciona mejor con la pieza suelta, entera en la foto y sobre un fondo de otro color. Si toma otro objeto, toca la pieza correcta.</p>
-  <p>Propone extremos en puntas, adaptadores, protectores de labio, bujes, barras, brocas y polines. En las demás piezas la medida parte de un perno, un pasador o el fondo de una ranura, y esos puntos se marcan a mano. La detección corre en tu equipo y no envía la foto.</p>
-  <h2>De dónde sale el límite de cambio</h2>
-  <p>Usa el valor del fabricante o de tu procedimiento de mantenimiento; la app no trae límites por defecto porque dependen del modelo. Como referencia, <a href="https://www.mclanahan.com/blog/cone-crusher-liners-how-to-select-and-when-to-change">McLanahan</a> sugiere considerar el cambio de un revestimiento de cono con desgaste parejo cerca de 25 mm de espesor en la parte inferior, y advierte que entre 19 y 16 mm puede agrietarse.</p>
-  <h2>Cuándo avisa la app</h2>
-  <p>La vida consumida va de 0 % (pieza nueva) a 100 % (límite de cambio). Por defecto avisa desde 75 % y da alerta crítica desde 90 %. También es crítica si el margen de error ya toca el límite o si marcas una señal de cambio, como una grieta. Puedes cambiar ambos porcentajes en cada medición.</p>
-  <h2>Normas que conviene conocer</h2>
-  <p>La app deja registro con fecha, responsable, medida y foto. Eso ayuda a respaldar estas obligaciones, pero no certifica su cumplimiento.</p>
-  <dl>
-    <dt>Chile: DS 132, Reglamento de Seguridad Minera</dt><dd><a href="https://iura.cl/dto-132-minmineria-2004/51">Artículo 51</a>: exige medios, planes y programas de mantención para equipos y maquinaria, y no permite usar los que tengan desperfectos en los sistemas que enumera, como frenos, dirección o suspensión. El <a href="https://www.sonami.cl/v2/wp-content/uploads/2015/10/Decreto-Ley-N%C2%B0-132-Reglamento-de-Seguridad-Minera-modificado-por-Decretro-N%C2%B0-34.pdf">artículo 39</a> pide revisar los equipos al inicio del turno e informar los defectos, y el 52 exige bloqueo antes de intervenir.</dd>
-    <dt>México: NOM-023-STPS-2012</dt><dd><a href="https://www.stps.gob.mx/bp/secciones/dgsst/normatividad/normas/nom-023.pdf">Numeral 5.3</a>: programa de revisión y mantenimiento con fecha programada, actividad, fecha de realización y responsable. El 6.2 pide revisar la maquinaria antes de comenzar.</dd>
-    <dt>Internacional: ISO 17359:2018</dt><dd><a href="https://www.iso.org/standard/71194.html">Guía general</a> para montar un programa de monitoreo de condición de máquinas.</dd>
-    <dt>Caterpillar: guía de herramientas de corte (GET)</dt><dd>De la <a href="https://cdn.prod.website-files.com/6320aacfcfa87678258ba091/65fa94c200e1a6ad89a37eb5_CM20180308-Ground%20Engaging%20Tools%20(G.E.T.).pdf">guía de Caterpillar</a> salen las señales de cambio de puntas, adaptadores, cuchillas, cantoneras y ripper. Las de otras piezas son criterios generales de inspección.</dd>
-  </dl>
-  <h2>Equipos incluidos</h2>
-  <div class="scroll"><table id="cat-table"><thead><tr><th>Equipo</th><th>Modelos Caterpillar</th><th>Piezas</th></tr></thead><tbody></tbody></table></div>
-  <p class="note">Modelos según la <a href="https://wheelercat.com/wp-content/uploads/2024/10/2024-Wheeler-Product-Line-FINAL.pdf">línea de productos 2024 de Wheeler Cat</a>. App independiente, sin relación con Caterpillar. Las medidas nuevas y los límites dependen del número de parte: consúltalos en el manual de servicio o con tu distribuidor.</p>
-</main>
-<script src="plataforma.js"></script><script src="informe.js"></script><script src="geo.js"></script><script src="catalogo.js"></script><script src="demo.js"></script><script src="detector.js"></script><script src="silueta.js"></script><script src="comparar.js"></script><script src="revisar.js"></script><script src="config.js"></script><script src="equipo.js"></script><script src="app.js"></script>
-</body></html>
+<script src="medir.js"></script>
+<script src="detector.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

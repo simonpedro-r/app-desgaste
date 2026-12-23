@@ -2,8 +2,7 @@
 // La app se sirve siempre desde la copia guardada. Cuando hay conexión, se comparan los archivos con los publicados
 // y, si algo cambió, se guarda una copia nueva completa. No hay que subir un número de versión en cada cambio:
 // los archivos se leen de index.html. Lo que se carga más tarde (no figura en index.html) va en EXTRA.
-const EXTRA = ['lib/jspdf.umd.min.js', 'fuentes/barlow-latin-400-normal.woff2', 'fuentes/barlow-latin-500-normal.woff2', 'fuentes/barlow-latin-600-normal.woff2',
-  'fuentes/barlow-semi-condensed-latin-600-normal.woff2', 'fuentes/barlow-semi-condensed-latin-700-normal.woff2', 'iconos/icono-192.png', 'iconos/icono-512.png',
+const EXTRA = ['ejemplo.jpg', 'fuentes/archivo.woff2', 'iconos/icono-512.png',
   'modelo/vision_bundle.mjs', 'modelo/vision_wasm_internal.js', 'modelo/vision_wasm_internal.wasm', 'modelo/magic_touch.tflite'];
 const PRE = 'desgaste-app-', HOME = new URL('./', self.registration.scope).href;
 const current = async () => { const k = (await caches.keys()).filter(n => n.startsWith(PRE)).sort().at(-1); return k ? caches.open(k) : null; };
@@ -41,7 +40,7 @@ const syncOnce = () => running ||= sync().finally(() => { running = null; });
 self.addEventListener('install', e => e.waitUntil(syncOnce().then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('message', e => {
-  if (e.data === 'revisar') e.waitUntil(syncOnce().then(nueva => e.source.postMessage({ nueva }), () => {}));
+  if (e.data === 'revisar') e.waitUntil(syncOnce().catch(() => {})); // la versión nueva se ve al volver a abrir
 });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url); u.hash = u.search = '';
