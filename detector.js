@@ -23,7 +23,7 @@ const Detector = (() => {
     const mask = new Uint8Array(W * H); let firme = 0; for (const q of mayor) { mask[q] = 1; if (conf[q] > .85) firme++; }
     const borde = contorno(mask, W, H); if (borde.length < 40) return null;
     const corte = borde.filter(([a, b]) => a < 2 || b < 2 || a > W - 3 || b > H - 3).length / borde.length;
-    return { mask, borde, parte, cortada: corte > .02, nota: firme / mayor.length * Math.max(0, 1 - corte * 4) };
+    return { mask, borde, parte, nota: firme / mayor.length * Math.max(0, 1 - corte * 4) };
   }
   // Borde exterior de la mancha (seguimiento de Moore).
   function contorno(mask, W, H) {
@@ -54,7 +54,7 @@ const Detector = (() => {
     return out;
   }
 
-  // Busca la pieza sola, o la que está en `toque` ([x, y] en la foto). Devuelve { borde, cortada } o null.
+  // Busca la pieza sola, o la que está en `toque` ([x, y] en la foto). Devuelve { borde } o null.
   async function buscar(foto, toque) {
     const modelo = await cargar(), k = Math.min(1, 1024 / Math.max(foto.width, foto.height)), c = document.createElement('canvas');
     c.width = Math.round(foto.width * k); c.height = Math.round(foto.height * k); const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high'; g.drawImage(foto, 0, 0, c.width, c.height);
@@ -72,7 +72,7 @@ const Detector = (() => {
       const total = t => t.nota * (1 + .35 * (t.votos - 1)) * (1 - .06 * t.orden) * Math.min(1, .55 + t.parte * 6);
       r = todas.sort((a, b) => total(b) - total(a))[0]; if (r && r.nota < .5) r = null;
     }
-    return r && { borde: r.borde.map(([x, y]) => [(x + .5) / k, (y + .5) / k]), cortada: r.cortada };
+    return r && { borde: r.borde.map(([x, y]) => [(x + .5) / k, (y + .5) / k]) };
   }
   return { cargar, buscar };
 })();

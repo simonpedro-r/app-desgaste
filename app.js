@@ -58,8 +58,11 @@ async function buscar(x, toque) {
   const turno = x.turno = (x.turno || 0) + 1; x.estado = 'buscando'; pintar(); await new Promise(r => setTimeout(r, 30));
   let r = null, falla = false; try { r = await Detector.buscar(x.foto, toque); } catch { falla = true; }
   if (X !== x || x.turno !== turno) return;
-  const p = r && Medir.puntos(r.borde); x.borde = p && (toque || p.forma <= .92) ? r.borde : null; x.cortada = p && r.cortada; x.estado = p ? (!toque && p.forma > .92 ? 'dudosa' : 'lista') : falla ? 'sin detector' : 'no encontrada';
-  const { width: W, height: H } = x.foto; x.marco = null; x.p = x.estado === 'dudosa' ? null : p || { base: [W * .25, H * .5], punta: [W * .75, H * .5], a: [W * .32, H * .35], b: [W * .32, H * .65] };
+  const { width: W, height: H } = x.foto, p = r && Medir.puntos(r.borde, W, H);
+  x.estado = !p ? (falla ? 'sin detector' : 'no encontrada') : p.cortada ? 'cortada' : !toque && p.suelta && p.forma > .92 ? 'dudosa' : 'lista';
+  const ok = x.estado === 'lista'; x.marco = null; x.borde = ok ? p.borde : null;
+  // Sin una medida segura, los puntos esperan en el centro para ponerlos a mano.
+  x.p = ok ? { punta: p.punta, base: p.base, a: p.a, b: p.b } : W > H ? { base: [W * .25, H * .5], punta: [W * .75, H * .5], a: [W * .3, H * .35], b: [W * .3, H * .65] } : { base: [W * .5, H * .3], punta: [W * .5, H * .7], a: [W * .3, H * .34], b: [W * .7, H * .34] };
   pintar();
 }
 
@@ -70,9 +73,7 @@ function pintar() {
   const mensaje = (t, s) => poner('', el('h2', { textContent: t }), el('p', { textContent: s })); $('compartir').hidden = $('r-caja').hidden = true; clearTimeout(espera); X.r = null;
   if (X.estado === 'buscando') return mensaje('Midiendo…', 'Buscando la pieza en la foto.');
   if (!X.pieza) return poner('', el('h2', { textContent: 'Falta un dato' }), el('p', { textContent: 'Para saber cuánto se gastó, la app necesita las medidas de la pieza nueva.' }), el('button', { className: 'boton', textContent: 'Escribir las medidas', onclick: () => editar() }));
-  if (X.estado === 'dudosa' && !X.movido) return mensaje('¿Dónde está la pieza?', 'Tócala en la foto para medirla.');
-  if (X.estado !== 'lista' && !X.movido) return mensaje('No encontré la pieza', X.estado === 'sin detector' ? 'Mueve los puntos: dos en los extremos de la pieza y dos en los lados de atrás.' : 'Tócala en la foto, o saca otra donde se vea entera.');
-  if (X.cortada && !X.movido) return mensaje('La pieza sale cortada', 'Saca otra foto donde se vea entera.');
+  if (X.estado !== 'lista' && !X.movido) return mensaje(...{ cortada: ['La pieza sale cortada', 'Toca la pieza, saca otra foto donde se vea entera o pon los puntos a mano.'], 'sin detector': ['No encontré la pieza', 'Pon los puntos a mano: arrástralos a la punta, a la parte de atrás y a sus dos lados.'], dudosa: ['¿Cuál es la pieza?', 'Tócala en la foto o pon los puntos a mano.'], 'no encontrada': ['No encontré la pieza', 'Tócala en la foto o pon los puntos a mano.'] }[X.estado]);
   const r = X.r = Medir.desgaste(X.p, X.pieza);
   if (!r || r.estado === 'rara') return mensaje('No calza con la pieza', `Las proporciones no son las de «${X.pieza.nombre}». Toca la pieza en la foto, mueve los puntos o saca otra bien de lado.`);
   const [clase, titulo, sub] = DICE[r.estado], cifra = (n, t) => el('div', {}, el('b', { textContent: n + ' %' }), t), lleno = el('i'); lleno.style.width = r.gastada + '%';
@@ -111,7 +112,9 @@ function marcas() {
   const s = svg('svg', { viewBox: `${vx} ${vy} ${vw} ${vh}` }), doble = (d, c, w, extra = {}) => s.append(svg('path', { d, fill: 'none', stroke: '#fff', 'stroke-width': (w + 3) * k, 'stroke-linejoin': 'round' }), svg('path', { d, fill: 'none', stroke: c, 'stroke-width': w * k, 'stroke-linejoin': 'round', ...extra }));
   if (borde && !X.movido) { const n = Math.ceil(borde.length / 500); s.append(svg('path', { d: 'M' + borde.filter((_, i) => i % n === 0).map(q => q.map(v => v.toFixed(1)).join(' ')).join('L') + 'Z', fill: 'none', stroke: '#fff', 'stroke-width': 3 * k, 'stroke-linejoin': 'round' })); }
   const largo = Medir.dist(p.punta, p.base), ancho = Medir.dist(p.a, p.b), lim = pieza && Medir.limite(pieza), u = [(p.punta[0] - p.base[0]) / largo, (p.punta[1] - p.base[1]) / largo], v = [-u[1], u[0]];
-  if (lim && ancho && largo) {
+  const aMano = X.estado !== 'lista';
+  if (aMano) s.append(svg('path', { d: `M${p.base}L${p.punta}M${p.a}L${p.b}`, stroke: '#1769ff', 'stroke-width': 3 * k, 'stroke-dasharray': `${6 * k} ${5 * k}` }));
+  if (lim && ancho && largo && (!aMano || X.movido)) {
     const linea = (m, color, texto, lado) => { // atraviesa la pieza a la medida m, con su nombre en una punta
       const d = m / pieza.ancho * ancho, h = ancho * .62, c = [p.base[0] + u[0] * d, p.base[1] + u[1] * d], q = t => [c[0] + v[0] * t, c[1] + v[1] * t], [a, b] = [q(-h), q(h)];
       doble(`M${a}L${b}`, color, 3, color === '#14181a' ? { 'stroke-dasharray': `${7 * k} ${5 * k}` } : {});
@@ -121,7 +124,8 @@ function marcas() {
     linea(pieza.largo, '#14181a', 'Nueva', 0); linea(lim, '#c71c1c', 'Cambiar aquí', 1);
   }
   for (const n of ['punta', 'base', 'a', 'b']) s.append(svg('g', { class: 'punto', 'data-punto': n }, svg('circle', { cx: p[n][0], cy: p[n][1], r: 24 * k, fill: 'transparent' }), svg('circle', { cx: p[n][0], cy: p[n][1], r: 7 * k, fill: '#1769ff', stroke: '#fff', 'stroke-width': 3 * k })));
-  $('foto').append(s, el('p', { textContent: '¿No calza? Toca la pieza o mueve los puntos' }));
+  if (aMano) for (const [n, t] of [['punta', 'Punta'], ['base', 'Atrás'], ['a', 'Lado'], ['b', 'Lado']]) { const e = svg('text', { x: p[n][0], y: p[n][1] - 14 * k, 'text-anchor': 'middle', 'font-size': 14 * k, 'font-weight': 700, 'font-family': 'Archivo, sans-serif', fill: '#14181a', stroke: '#fff', 'stroke-width': 4 * k, 'paint-order': 'stroke', class: 'punto' }); e.textContent = t; s.append(e); }
+  $('foto').append(s, el('p', { textContent: aMano ? 'Toca la pieza o arrastra los puntos' : '¿No calza? Toca la pieza o mueve los puntos' }));
 }
 { // mover un punto, o tocar la pieza
   let punto = null; const F = $('foto');

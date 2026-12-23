@@ -20,13 +20,16 @@ Con **Enviar**, en la lista de piezas, las medidas llegan a otro teléfono por m
 
 ## Cómo mide
 
+En un diente montado, la app corta la silueta en la junta con el adaptador, donde el ancho cae de golpe.
+
 La parte de atrás de la pieza casi no se gasta, así que la app la usa como regla: compara el largo que se ve con ese ancho y, con las medidas de la pieza nueva, calcula cuánto mide hoy. El 100 % desgastada es el límite que escribiste: si nueva mide 320 mm y se cambia al gastarse un 30 %, el cambio es a los 224 mm.
 
 ## Límites
 
 - Es una medida aproximada. Una foto inclinada cambia el resultado, y si la parte de atrás está gastada o tapada, también.
 - Sirve para piezas que se gastan a lo largo, como dientes y puntas. No mide las que se gastan en el ancho o el espesor.
-- Solo se ha probado con fotos simuladas. Compárala con un calibre en piezas reales antes de decidir cambios con ella.
+- Con 6 fotos reales encontró sola la pieza en 5: un diente suelto y cuatro montados en el balde. La sexta, una cantonera sobre otras del mismo color, necesita los puntos a mano. Una sombra pegada a la pieza puede ensancharla en la medida.
+- El porcentaje todavía no se ha comprobado con medidas reales. Compárala con un calibre en piezas reales antes de decidir cambios con ella.
 
 ## Archivos
 
