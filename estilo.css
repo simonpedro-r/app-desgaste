@@ -114,6 +114,8 @@ legend { padding: 0; margin-bottom: 8px; }
 @media (min-width: 900px) {
   #inicio { display: grid; grid-template-columns: 1.1fr 1fr; }
   .portada { position: sticky; top: 0; height: 100dvh; min-height: 0; padding: 32px 48px 20px; }
+  .portada .dibujo { padding: 8px 0; }
+  .portada .dibujo svg { max-height: 36dvh; }
   .lado { max-width: 620px; padding: 44px 48px; }
   .lado h2 { font-size: 30px; }
   #resultado { max-width: 1160px; display: grid; grid-template-columns: 1.5fr 1fr; grid-template-rows: 1fr auto auto; min-height: 0; height: 100dvh; padding: 28px; }
